@@ -2,7 +2,7 @@
 
 import { BackendModal } from './BackendModal.js';
 import { logoutBackend } from '../lib/api.js';
-export function Header(navigate) {
+export function Header(navigate, startPage = 'library') {
     const header = document.createElement('header');
     header.className = 'w-full flex flex-col z-50 sticky top-0';
 
@@ -98,8 +98,9 @@ export function Header(navigate) {
     const rightPart = document.createElement('div');
     rightPart.className = 'flex items-center gap-4';
 
-    // Sign out — clears the session cookie server-side, then reloads so
-    // the sign-in gate in main.js takes over again.
+    // Sign out — clears the session cookie server-side and forgets any
+    // kie.ai key saved in this browser, then reloads so the sign-in gate in
+    // main.js takes over again.
     const signOutBtn = document.createElement('button');
     signOutBtn.textContent = 'Sign Out';
     signOutBtn.className = 'text-[13px] font-bold text-secondary hover:text-white transition-colors cursor-pointer';
@@ -107,7 +108,8 @@ export function Header(navigate) {
     signOutBtn.onclick = async () => {
         signOutBtn.disabled = true;
         signOutBtn.textContent = 'Signing out…';
-        try { await logoutBackend(); } catch { /* cookie may already be gone */ }
+        localStorage.removeItem('kie_key');
+        try { await logoutBackend(); } catch { /* cookie may already be gone, or no backend */ }
         window.location.reload();
     };
     rightPart.appendChild(signOutBtn);
@@ -138,6 +140,19 @@ export function Header(navigate) {
         mobileNav.appendChild(mLink);
     });
     
+    // Highlight the page the app started on.
+    const startItem = Object.keys(pageForItem).find(k => pageForItem[k] === startPage);
+    if (startItem && startItem !== 'Library') {
+        activate(startItem);
+        mobileNav.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+            const on = btn.textContent === startItem;
+            btn.classList.toggle('text-white', on);
+            btn.classList.toggle('border-primary', on);
+            btn.classList.toggle('text-secondary', !on);
+            btn.classList.toggle('border-transparent', !on);
+        });
+    }
+
     header.appendChild(mobileNav);
     navBar.appendChild(leftPart);
     navBar.appendChild(rightPart);

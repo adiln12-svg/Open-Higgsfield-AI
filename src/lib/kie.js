@@ -406,7 +406,8 @@ export class KieClient {
         const bridge = cfPath();
         if (bridge) return bridge.uploadFile(file);
         const key = this.getKey();
-        const url = `${this.baseUrl}/api/v1/file-stream-upload`;
+        // kie.ai's file upload API lives on its own host (see docs.kie.ai/file-upload-api).
+        const url = 'https://kieai.redpandaai.co/api/file-stream-upload';
 
         const formData = new FormData();
         formData.append('file', file);

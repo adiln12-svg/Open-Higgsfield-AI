@@ -774,8 +774,9 @@ export function getResolutionsForModel(modelId) {
   return m?.resolutions || [];
 }
 export function getQualityFieldForModel(modelId) {
+  // Registry models list their sizes under `resolutions`; kie expects them as `resolution`.
   const m = getModelById(modelId);
-  return m?.resolutionField || 'quality';
+  return m?.resolutionField || (m?.resolutions ? 'resolution' : 'quality');
 }
 
 export function getAspectRatiosForI2IModel(modelId) {
@@ -787,8 +788,9 @@ export function getResolutionsForI2IModel(modelId) {
   return m?.resolutions || [];
 }
 export function getQualityFieldForI2IModel(modelId) {
+  // Registry models list their sizes under `resolutions`; kie expects them as `resolution`.
   const m = i2iModels.find(x => x.id === modelId);
-  return m?.resolutionField || 'quality';
+  return m?.resolutionField || (m?.resolutions ? 'resolution' : 'quality');
 }
 export function getMaxImagesForI2IModel(modelId) {
   const m = i2iModels.find(x => x.id === modelId);

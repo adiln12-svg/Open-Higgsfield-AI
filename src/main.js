@@ -2,6 +2,7 @@ import './style.css';
 import { Header } from './components/Header.js';
 import { ImageStudio } from './components/ImageStudio.js';
 import { BackendModal } from './components/BackendModal.js';
+import { AuthModal } from './components/AuthModal.js';
 
 const app = document.querySelector('#app');
 let contentArea;
@@ -39,10 +40,13 @@ window.addEventListener('navigate', (e) => {
 });
 
 // --- Sign-in gate -------------------------------------------------------
-// Nothing in the app renders until the visitor is signed in with their
-// content-factory account (first name + PIN). The session cookie is
-// httpOnly, so the only way to know is to ask the backend's /session
-// endpoint, which answers 401 when there is no valid session.
+// Nothing in the app renders until the visitor either signs in with their
+// content-factory account (first name + PIN) or enters their own kie.ai API
+// key. The session cookie is httpOnly, so the only way to know is to ask the
+// backend's /session endpoint, which answers 401 when there is no valid
+// session (and fails outright when the site has no backend).
+const hasKieKey = () => Boolean(localStorage.getItem('kie_key'));
+
 async function hasValidSession() {
   try {
     const res = await fetch('/.netlify/functions/session', { credentials: 'include' });
@@ -68,38 +72,43 @@ function showSignInGate() {
   screen.className = 'flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center';
   screen.innerHTML = `
     <h1 class="text-3xl md:text-5xl font-black text-white tracking-widest uppercase">MATAI</h1>
-    <p class="text-secondary text-sm font-medium tracking-wide opacity-60">AI Image &amp; Video Studio — sign in to continue.</p>
+    <p class="text-secondary text-sm font-medium tracking-wide opacity-60">AI Image &amp; Video Studio — enter your kie.ai key to continue.</p>
   `;
   app.appendChild(screen);
 
-  // BackendModal renders the name + PIN sign-in form and calls back on
-  // success. Remove its Cancel button: behind the gate there is nothing
-  // to cancel back to.
-  const modal = BackendModal(() => bootApp());
-  modal.querySelector('#cf-cancel-btn')?.remove();
+  // AuthModal asks for a kie.ai API key (stored in this browser only) and
+  // offers the content-factory sign-in as an alternative. Generation then
+  // goes straight from the browser to kie.ai, so no backend is needed.
+  AuthModal(() => bootApp(localStorage.getItem('cf_backend') ? 'library' : 'image'));
+  // If the visitor switches to the sign-in form, it has nothing to cancel
+  // back to behind the gate.
+  new MutationObserver(() => document.querySelector('#cf-cancel-btn')?.remove())
+    .observe(document.body, { childList: true });
 }
 
-function bootApp() {
+function bootApp(startPage = 'library') {
   if (booted) return;
   booted = true;
 
   app.innerHTML = '';
   // Pass navigate to Header so links work
-  app.appendChild(Header(navigate));
+  app.appendChild(Header(navigate, startPage));
 
   contentArea = document.createElement('main');
   contentArea.id = 'content-area';
   contentArea.className = 'flex-1 relative w-full overflow-hidden flex flex-col bg-app-bg';
   app.appendChild(contentArea);
 
-  // Initial Route
-  navigate('library');
+  // Initial Route (key-only visitors have no shared library, so they start
+  // in the Image studio)
+  navigate(startPage);
 }
 
 // Boot sequence: check the session first, render the app only when
 // signed in, otherwise show nothing but the sign-in screen.
 showCheckingScreen();
 hasValidSession().then((ok) => {
-  if (ok) bootApp();
+  if (ok) bootApp('library');
+  else if (hasKieKey()) bootApp('image');
   else showSignInGate();
 });

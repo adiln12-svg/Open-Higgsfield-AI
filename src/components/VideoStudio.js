@@ -16,7 +16,8 @@ export function VideoStudio() {
     let selectedModelName = defaultModel.name;
     let selectedAr = defaultModel.inputs?.aspect_ratio?.default || '16:9';
     let selectedDuration = defaultModel.inputs?.duration?.default || 5;
-    let selectedResolution = defaultModel.inputs?.resolution?.default || '';
+    // Registry models carry `resolutionDefault` / `resolutions` rather than `inputs`.
+    let selectedResolution = defaultModel.inputs?.resolution?.default || defaultModel.resolutionDefault || defaultModel.resolutions?.[0] || '';
     let selectedQuality = defaultModel.inputs?.quality?.default || '';
     let selectedMode = '';
     let lastGenerationId = null;
@@ -374,7 +375,8 @@ export function VideoStudio() {
         // Resolution
         const resolutions = getCurrentResolutions(modelId);
         if (resolutions.length > 0) {
-            selectedResolution = resolutions[0];
+            const preferred = getCurrentModels().find(m => m.id === modelId)?.resolutionDefault;
+            selectedResolution = resolutions.includes(preferred) ? preferred : resolutions[0];
             document.getElementById('v-resolution-btn-label').textContent = selectedResolution;
             resolutionBtn.style.display = 'flex';
         } else {

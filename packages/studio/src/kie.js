@@ -40,7 +40,19 @@ async function pollJobs(taskId, apiKey, maxAttempts = 900, interval = 2000) {
 function extractResultUrl(data) {
     if (Array.isArray(data.resultUrls) && data.resultUrls.length) return data.resultUrls[0];
     if (data.response?.resultUrls?.length) return data.response.resultUrls[0];
+    if (typeof data.resultJson === 'string') {
+        try {
+            const parsed = JSON.parse(data.resultJson);
+            if (parsed?.resultUrls?.length) return parsed.resultUrls[0];
+        } catch (e) { /* not JSON */ }
+    }
     return null;
+}
+
+// GPT Image 2.6 ids look like 'gpt-image-2.6-flare' or 'gpt-image-2.6-flare-edit'.
+function gpt26Variant(id) {
+    const m = /^gpt-image-2\.6-(flare|sunburst|economy)/.exec(id || '');
+    return m ? m[1] : null;
 }
 
 async function submitTask(apiKey, slug, input, onRequestId, maxAttempts = 60) {
@@ -67,6 +79,8 @@ async function submitTask(apiKey, slug, input, onRequestId, maxAttempts = 60) {
 
 function imageSlug(params) {
     const id = params.model || '';
+    const gpt26 = gpt26Variant(id);
+    if (gpt26) return `gpt-image-2-6/${gpt26}-text-to-image`;
     if (id.includes('nano-banana-pro')) return 'nano-banana-pro';
     if (id.includes('nano-banana-2')) return 'nano-banana-2';
     if (id.includes('nano-banana')) return 'nano-banana';
@@ -76,6 +90,8 @@ function imageSlug(params) {
 
 function editSlug(params) {
     const id = params.model || '';
+    const gpt26 = gpt26Variant(id);
+    if (gpt26) return `gpt-image-2-6/${gpt26}-image-to-image`;
     if (id.includes('qwen')) return 'qwen/image-to-image';
     if (id.includes('gpt')) return 'gpt-image-2-image-to-image';
     if (id.includes('nano-banana-pro')) return 'nano-banana-pro';
@@ -85,7 +101,8 @@ function editSlug(params) {
 }
 
 function imageInput(params, edit) {
-    const input = { output_format: 'jpg' };
+    // GPT Image 2.6 does not accept 'jpg' (Economy only outputs png).
+    const input = { output_format: gpt26Variant(params.model) ? 'png' : 'jpg' };
     if (params.prompt) input.prompt = params.prompt;
     if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
     if (params.resolution) input.resolution = String(params.resolution).toUpperCase().replace('K', 'K');
@@ -117,6 +134,9 @@ function videoSlug(params, kind, hasImage) {
         if (id.includes('2.1-standard')) return { family: 'jobs', model: 'kling/v2-1-standard' };
         return { family: 'jobs', model: 'kling/v2-1-pro', klingI2v: true };
     }
+    if (id.startsWith('seedance-2.5')) {
+        return { family: 'jobs', model: id.includes('flash') ? 'bytedance/seedance-2-5-flash' : 'bytedance/seedance-2-5', seedance25: true };
+    }
     if (id.includes('seedance')) {
         if (id.includes('v1.5')) return { family: 'jobs', model: 'bytedance/seedance-1.5-pro' };
         if (id.includes('lite')) return { family: 'jobs', model: 'bytedance/seedance-2-fast' };
@@ -134,6 +154,15 @@ function videoSlug(params, kind, hasImage) {
 }
 
 function videoInput(params, settings) {
+    if (settings.seedance25) {
+        const input = {};
+        if (params.prompt) input.prompt = params.prompt;
+        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+        if (params.duration) input.duration = Number(params.duration);
+        if (params.resolution) input.resolution = String(params.resolution).toLowerCase();
+        if (params.image_url) input.first_frame_url = params.image_url;
+        return input;
+    }
     const input = {};
     if (params.prompt) input.prompt = params.prompt;
     if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;

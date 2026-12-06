@@ -1,6 +1,85 @@
 // Auto-generated from data/models.json
 export const t2iModels = [
   {
+    "id": "gpt-image-2-6/flare-text-to-image",
+    "label": "GPT Image 2.6 Flare",
+    "kind": "image",
+    "api": "jobs",
+    "blurb": "Newest GPT Image (Flare). Text-to-image.",
+    "aspects": [
+      "auto",
+      "1:1",
+      "3:2",
+      "2:3",
+      "4:3",
+      "3:4",
+      "5:4",
+      "4:5",
+      "16:9",
+      "9:16",
+      "2:1",
+      "1:2",
+      "21:9",
+      "9:21",
+      "3:1",
+      "1:3"
+    ],
+    "resolutions": [
+      "1K",
+      "2K",
+      "4K"
+    ],
+    "resolutionDefault": "1K"
+  },
+  {
+    "id": "gpt-image-2-6/sunburst-text-to-image",
+    "label": "GPT Image 2.6 Sunburst",
+    "kind": "image",
+    "api": "jobs",
+    "blurb": "Newest GPT Image (Sunburst). Text-to-image.",
+    "aspects": [
+      "auto",
+      "1:1",
+      "3:2",
+      "2:3",
+      "4:3",
+      "3:4",
+      "5:4",
+      "4:5",
+      "16:9",
+      "9:16",
+      "2:1",
+      "1:2",
+      "21:9",
+      "9:21",
+      "3:1",
+      "1:3"
+    ],
+    "resolutions": [
+      "1K",
+      "2K",
+      "4K"
+    ],
+    "resolutionDefault": "1K"
+  },
+  {
+    "id": "gpt-image-2-6/economy-text-to-image",
+    "label": "GPT Image 2.6 Economy",
+    "kind": "image",
+    "api": "jobs",
+    "blurb": "Newest GPT Image (Economy). Text-to-image.",
+    "aspects": [
+      "auto",
+      "1:1",
+      "16:9",
+      "9:16",
+      "3:2",
+      "2:3",
+      "21:9",
+      "4:3"
+    ]
+  },
+  {
     "id": "gpt-image-2-text-to-image",
     "label": "GPT Image 2",
     "kind": "image",
@@ -66,6 +145,100 @@ export const t2iModels = [
   }
 ];
 export const i2iModels = [
+  {
+    "id": "gpt-image-2-6/flare-image-to-image",
+    "label": "GPT Image 2.6 Flare Edit",
+    "kind": "image",
+    "api": "jobs",
+    "blurb": "Newest GPT Image (Flare). Edit with up to 16 reference images.",
+    "images": {
+      "param": "input_urls",
+      "max": 16,
+      "required": true
+    },
+    "aspects": [
+      "auto",
+      "1:1",
+      "3:2",
+      "2:3",
+      "4:3",
+      "3:4",
+      "5:4",
+      "4:5",
+      "16:9",
+      "9:16",
+      "2:1",
+      "1:2",
+      "21:9",
+      "9:21",
+      "3:1",
+      "1:3"
+    ],
+    "resolutions": [
+      "1K",
+      "2K",
+      "4K"
+    ],
+    "resolutionDefault": "1K"
+  },
+  {
+    "id": "gpt-image-2-6/sunburst-image-to-image",
+    "label": "GPT Image 2.6 Sunburst Edit",
+    "kind": "image",
+    "api": "jobs",
+    "blurb": "Newest GPT Image (Sunburst). Edit with up to 16 reference images.",
+    "images": {
+      "param": "input_urls",
+      "max": 16,
+      "required": true
+    },
+    "aspects": [
+      "auto",
+      "1:1",
+      "3:2",
+      "2:3",
+      "4:3",
+      "3:4",
+      "5:4",
+      "4:5",
+      "16:9",
+      "9:16",
+      "2:1",
+      "1:2",
+      "21:9",
+      "9:21",
+      "3:1",
+      "1:3"
+    ],
+    "resolutions": [
+      "1K",
+      "2K",
+      "4K"
+    ],
+    "resolutionDefault": "1K"
+  },
+  {
+    "id": "gpt-image-2-6/economy-image-to-image",
+    "label": "GPT Image 2.6 Economy Edit",
+    "kind": "image",
+    "api": "jobs",
+    "blurb": "Newest GPT Image (Economy). Edit with up to 16 reference images.",
+    "images": {
+      "param": "input_urls",
+      "max": 16,
+      "required": false
+    },
+    "aspects": [
+      "auto",
+      "1:1",
+      "16:9",
+      "9:16",
+      "3:2",
+      "2:3",
+      "21:9",
+      "4:3"
+    ]
+  },
   {
     "id": "nano-banana-pro",
     "label": "Nano Banana Pro",
@@ -224,6 +397,66 @@ export const i2iModels = [
   }
 ];
 export const t2vModels = [
+  {
+    "id": "bytedance/seedance-2-5",
+    "label": "Seedance 2.5",
+    "kind": "video",
+    "api": "jobs",
+    "blurb": "Newest Seedance. Text or reference images to video, up to 4K.",
+    "images": {
+      "param": "reference_image_urls",
+      "max": 30,
+      "required": false
+    },
+    "aspects": [
+      "1:1",
+      "4:3",
+      "3:4",
+      "16:9",
+      "9:16",
+      "21:9",
+      "adaptive"
+    ],
+    "resolutions": [
+      "480p",
+      "720p",
+      "1080p",
+      "4k"
+    ],
+    "resolutionDefault": "720p",
+    "hasDuration": true,
+    "durations": [5, 8, 10, 12, 15, 20, 25, 30],
+    "durationDefault": 5
+  },
+  {
+    "id": "bytedance/seedance-2-5-flash",
+    "label": "Seedance 2.5 Flash",
+    "kind": "video",
+    "api": "jobs",
+    "blurb": "Faster, cheaper Seedance 2.5. Up to 720p.",
+    "images": {
+      "param": "reference_image_urls",
+      "max": 10,
+      "required": false
+    },
+    "aspects": [
+      "1:1",
+      "4:3",
+      "3:4",
+      "16:9",
+      "9:16",
+      "21:9",
+      "adaptive"
+    ],
+    "resolutions": [
+      "480p",
+      "720p"
+    ],
+    "resolutionDefault": "720p",
+    "hasDuration": true,
+    "durations": [5, 8, 10, 12, 15, 20, 25, 30],
+    "durationDefault": 5
+  },
   {
     "id": "bytedance/seedance-2",
     "label": "Seedance 2.0",

@@ -144,11 +144,19 @@ export class KieClient {
     _extractUrl(data) {
         if (Array.isArray(data.resultUrls) && data.resultUrls.length) return data.resultUrls[0];
         if (data.response?.resultUrls?.length) return data.response.resultUrls[0];
+        if (typeof data.resultJson === 'string') {
+            try {
+                const parsed = JSON.parse(data.resultJson);
+                if (parsed?.resultUrls?.length) return parsed.resultUrls[0];
+            } catch { /* not JSON */ }
+        }
         return null;
     }
 
     _imageModel(id) {
         const modelInfo = getModelById(id) || { id, endpoint: id };
+        // GPT Image 2.6 registry ids are the exact kie model names.
+        if (id.startsWith('gpt-image-2-6/')) return { ...modelInfo, slug: id };
         if (id.includes('nano-banana-pro')) return { ...modelInfo, slug: 'nano-banana-pro' };
         if (id.includes('nano-banana-2')) return { ...modelInfo, slug: 'nano-banana-2' };
         if (id.includes('nano-banana')) return { ...modelInfo, slug: 'nano-banana' };
@@ -158,6 +166,7 @@ export class KieClient {
 
     _editModel(id) {
         const modelInfo = getI2IModelById(id) || { id, endpoint: id };
+        if (id.startsWith('gpt-image-2-6/')) return { ...modelInfo, slug: id, mode: 'input_urls' };
         if (id.includes('qwen')) return { ...modelInfo, slug: 'qwen/image-to-image', mode: 'single' };
         if (id.includes('gpt')) return { ...modelInfo, slug: 'gpt-image-2-image-to-image', mode: 'input_urls' };
         if (id.includes('nano-banana-pro')) return { ...modelInfo, slug: 'nano-banana-pro', mode: 'image_input' };
@@ -167,7 +176,8 @@ export class KieClient {
     }
 
     _imageInput(params, settings) {
-        const input = { output_format: 'jpg' };
+        // GPT Image 2.6 rejects 'jpg' (Economy only outputs png).
+        const input = { output_format: String(params.model || '').startsWith('gpt-image-2-6/') ? 'png' : 'jpg' };
         if (params.prompt) input.prompt = params.prompt;
         if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
         if (params.resolution) input.resolution = String(params.resolution).toUpperCase().replace('K', 'K');
@@ -197,6 +207,10 @@ export class KieClient {
             if (id.includes('2.1-standard')) return { ...info, family: 'jobs', model: 'kling/v2-1-standard' };
             return { ...info, family: 'jobs', model: 'kling/v2-1-pro' };
         }
+        // Seedance 2.5 registry ids are the exact kie model names.
+        if (id.startsWith('bytedance/seedance-2-5')) {
+            return { ...info, family: 'jobs', model: id, videoInput: 'seedance25' };
+        }
         if (id.includes('seedance')) {
             if (id.includes('v1.5')) return { ...info, family: 'jobs', model: 'bytedance/seedance-1.5-pro' };
             if (id.includes('lite')) return { ...info, family: 'jobs', model: 'bytedance/seedance-2-fast' };
@@ -224,7 +238,10 @@ export class KieClient {
 
         const imageUrl = params.image_url;
         if (imageUrl) {
-            if (settings.videoInput === 'first_frame') {
+            if (settings.videoInput === 'seedance25') {
+                // Animate the uploaded image as the opening frame.
+                input.first_frame_url = imageUrl;
+            } else if (settings.videoInput === 'first_frame') {
                 input.first_frame_url = imageUrl;
                 if (input.resolution) input.resolution = String(input.resolution).toUpperCase();
             } else {

@@ -1,4 +1,3 @@
-import { BackendModal } from './BackendModal.js';
 
 export function AuthModal(onSuccess) {
     const overlay = document.createElement('div');
@@ -36,9 +35,6 @@ export function AuthModal(onSuccess) {
                 <a href="https://kie.ai/api-key" target="_blank" class="text-center text-[11px] font-bold text-muted hover:text-white transition-colors py-2 uppercase tracking-tighter">
                     Get an API Key at kie.ai →
                 </a>
-                <button id="backend-login-btn" class="w-full border border-white/10 text-white font-bold py-3 rounded-2xl hover:bg-white/5 transition-all text-sm">
-                    Or sign in with content-factory →
-                </button>
             </div>
         </div>
     `;
@@ -61,10 +57,6 @@ export function AuthModal(onSuccess) {
         }
     };
 
-    modal.querySelector('#backend-login-btn').onclick = () => {
-        document.body.removeChild(overlay);
-        document.body.appendChild(BackendModal(onSuccess));
-    };
 
     return overlay;
 }

@@ -15,6 +15,8 @@ const MIN_LENGTH = 20;
 const UNLOCK_PATH = '/__unlock';
 const LOCK_PATH = '/__lock';
 const STATUS_PATH = '/__lock-status';
+const SW_PATH = '/__lock-sw.js';
+const AUTH_HEADER = 'x-site-auth';
 
 // SameSite=Lax, not Strict: the site also sits behind Netlify's own login,
 // which brings visitors back via app.netlify.com (a cross-site hop), and
@@ -66,6 +68,42 @@ const SECURITY_HEADERS = {
   'X-Robots-Tag': 'noindex, nofollow',
 };
 
+// Netlify's own login layer in front of this site drops cookies it did not
+// set, so the unlock cannot rely on a cookie alone. This service worker
+// keeps the unlock token and adds it as a header to the site's own GET
+// requests (and to fetches from its pages). It never touches other sites.
+const SW_SOURCE = `
+const STORE = 'site-lock', KEY = '/__site-token';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+const getToken = async () => { const r = await (await caches.open(STORE)).match(KEY); return r ? r.text() : ''; };
+self.addEventListener('message', (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(STORE);
+    if (e.data && e.data.token) await c.put(KEY, new Response(e.data.token)); else await c.delete(KEY);
+    if (e.ports[0]) e.ports[0].postMessage('ok');
+  })());
+});
+self.addEventListener('fetch', (e) => {
+  const req = e.request, url = new URL(req.url);
+  if (url.origin !== self.location.origin || url.pathname === '${SW_PATH}') return;
+  // Only add the unlock to same-site navigations that are plain GETs, so a
+  // form on another website can never act with it.
+  if (req.mode === 'navigate' && req.method !== 'GET') return;
+  e.respondWith((async () => {
+    if (url.pathname === '${LOCK_PATH}') { await (await caches.open(STORE)).delete(KEY); return fetch(req); }
+    const token = await getToken();
+    if (!token) return fetch(req);
+    const headers = new Headers(req.headers); headers.set('${AUTH_HEADER}', token);
+    if (req.mode === 'navigate') {
+      return fetch(new Request(req.url, { method: 'GET', headers, credentials: 'include', redirect: 'manual' }));
+    }
+    const init = { method: req.method, headers, credentials: req.credentials, redirect: req.redirect, cache: req.cache };
+    if (req.method !== 'GET' && req.method !== 'HEAD') init.body = await req.clone().arrayBuffer();
+    return fetch(new Request(req.url, init));
+  })());
+});`;
+
 function json(status, body, extra = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...SECURITY_HEADERS, ...extra } });
 }
@@ -94,7 +132,12 @@ form.addEventListener('submit', async (e) => {
     const data = await res.json();
     if (!data.ok) { say('Wrong password.'); return; }
     say('Unlocked. Opening...', true);
-    const st = await fetch('${STATUS_PATH}', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).catch(() => ({}));
+    if (!('serviceWorker' in navigator)) { say('This browser cannot keep the unlock (code S0). Try Chrome, Edge, Safari or Firefox, not a private window.'); return; }
+    const reg = await navigator.serviceWorker.register('${SW_PATH}', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    const worker = reg.active || reg.waiting || reg.installing;
+    await new Promise((resolve) => { const ch = new MessageChannel(); ch.port1.onmessage = resolve; worker.postMessage({ token: data.token }, [ch.port2]); setTimeout(resolve, 3000); });
+    const st = await fetch('${STATUS_PATH}', { credentials: 'same-origin', cache: 'no-store', headers: { '${AUTH_HEADER}': data.token } }).then(r => r.json()).catch(() => ({}));
     if (!st.unlocked) {
       const names = (st.cookieNames || []).join(', ') || 'none';
       say('Password accepted, but the unlock was not kept (code C2; cookies the site received: ' + names + ').');
@@ -171,7 +214,7 @@ export default async (request, context) => {
     try {
       context?.cookies?.set?.({ name: COOKIE, value: token, path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: SESSION_DAYS * 86400 });
     } catch { /* API not available */ }
-    if (wantsJson) return json(200, { ok: true }, { 'Set-Cookie': cookie });
+    if (wantsJson) return json(200, { ok: true, token }, { 'Set-Cookie': cookie });
     return new Response(null, {
       status: 303,
       headers: {
@@ -182,7 +225,12 @@ export default async (request, context) => {
     });
   }
 
-  const unlocked = await validToken(password, readCookie(request, COOKIE));
+  if (url.pathname === SW_PATH) {
+    return new Response(SW_SOURCE, { status: 200, headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', ...SECURITY_HEADERS } });
+  }
+
+  const unlocked = await validToken(password, request.headers.get(AUTH_HEADER) || '')
+    || await validToken(password, readCookie(request, COOKIE));
   // Lets the unlock script check that the browser kept the cookie.
   if (url.pathname === STATUS_PATH) {
     // Cookie *names* only (never values), to see where the unlock cookie is lost.

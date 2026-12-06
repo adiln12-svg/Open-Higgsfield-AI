@@ -110,7 +110,9 @@ export function Header(navigate, startPage = 'library') {
         signOutBtn.textContent = 'Signing out…';
         localStorage.removeItem('kie_key');
         try { await logoutBackend(); } catch { /* cookie may already be gone, or no backend */ }
-        window.location.reload();
+        // Also re-lock the site: /__lock clears the site-password cookie
+        // (netlify/edge-functions/site-lock.js) and returns to the lock screen.
+        window.location.href = '/__lock';
     };
     rightPart.appendChild(signOutBtn);
 

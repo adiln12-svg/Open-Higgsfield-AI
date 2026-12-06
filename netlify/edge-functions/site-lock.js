@@ -95,7 +95,11 @@ form.addEventListener('submit', async (e) => {
     if (!data.ok) { say('Wrong password.'); return; }
     say('Unlocked. Opening...', true);
     const st = await fetch('${STATUS_PATH}', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).catch(() => ({}));
-    if (!st.unlocked) { say('Password accepted, but your browser did not keep the unlock (code C). Allow cookies for this site and try again.'); return; }
+    if (!st.unlocked) {
+      const names = (st.cookieNames || []).join(', ') || 'none';
+      say('Password accepted, but the unlock was not kept (code C2; cookies the site received: ' + names + ').');
+      return;
+    }
     window.location.replace('/');
   } catch (err) {
     say('Could not reach the lock (code F): ' + (err && err.message || err));
@@ -160,7 +164,13 @@ export default async (request, context) => {
       if (wantsJson) return json(401, { ok: false });
       return page(401, 'Wrong password.');
     }
-    const cookie = `${COOKIE}=${await makeToken(password)}; Max-Age=${SESSION_DAYS * 86400}; ${COOKIE_ATTRS}`;
+    const token = await makeToken(password);
+    const cookie = `${COOKIE}=${token}; Max-Age=${SESSION_DAYS * 86400}; ${COOKIE_ATTRS}`;
+    // Also set it through Netlify's cookie API, in case a raw Set-Cookie
+    // header is dropped on the way out.
+    try {
+      context?.cookies?.set?.({ name: COOKIE, value: token, path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: SESSION_DAYS * 86400 });
+    } catch { /* API not available */ }
     if (wantsJson) return json(200, { ok: true }, { 'Set-Cookie': cookie });
     return new Response(null, {
       status: 303,
@@ -174,7 +184,11 @@ export default async (request, context) => {
 
   const unlocked = await validToken(password, readCookie(request, COOKIE));
   // Lets the unlock script check that the browser kept the cookie.
-  if (url.pathname === STATUS_PATH) return json(200, { unlocked });
+  if (url.pathname === STATUS_PATH) {
+    // Cookie *names* only (never values), to see where the unlock cookie is lost.
+    const cookieNames = (request.headers.get('cookie') || '').split(';').map(c => c.trim().split('=')[0]).filter(Boolean);
+    return json(200, { unlocked, cookieNames });
+  }
   if (unlocked) {
     return context.next();
   }

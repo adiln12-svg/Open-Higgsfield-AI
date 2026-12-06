@@ -1,4 +1,5 @@
 import { kie } from '../lib/kie.js';
+import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
 import {
     t2iModels, getAspectRatiosForModel, getResolutionsForModel, getQualityFieldForModel,
     i2iModels, getAspectRatiosForI2IModel, getResolutionsForI2IModel, getQualityFieldForI2IModel,
@@ -943,7 +944,8 @@ export function ImageStudio() {
     // --- Helper: Download image ---
     const downloadImage = async (url, filename) => {
         try {
-            const response = await fetch(url);
+            // Falls back to this site's media proxy if the result host is blocked.
+            const response = await fetchMedia(url);
             const blob = await response.blob();
             const blobUrl = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -954,8 +956,8 @@ export function ImageStudio() {
             document.body.removeChild(a);
             URL.revokeObjectURL(blobUrl);
         } catch (err) {
-            // Fallback: open in new tab
-            window.open(url, '_blank');
+            // Fallback: let this site's media proxy serve the file as a download
+            window.open(proxiedMediaUrl(url, filename), '_blank');
         }
     };
 

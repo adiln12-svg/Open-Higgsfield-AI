@@ -82,9 +82,17 @@ ${form ? `<form method="POST" action="${UNLOCK_PATH}">
 }
 
 export default async (request, context) => {
-  const password = globalThis.Netlify?.env?.get?.('SITE_PASSWORD') || '';
+  // Read the password via Netlify's API, falling back to Deno's env.
+  let password = '';
+  try { password = globalThis.Netlify?.env?.get?.('SITE_PASSWORD') || ''; } catch { /* not available */ }
+  if (!password) {
+    try { password = globalThis.Deno?.env?.get?.('SITE_PASSWORD') || ''; } catch { /* not permitted */ }
+  }
+  if (!password) {
+    return page(503, `Site locked: SITE_PASSWORD is not set for the live site. Add it in Netlify's environment variables (keys and secrets), then redeploy.`, { form: false });
+  }
   if (password.length < MIN_LENGTH) {
-    return page(503, `Site locked: set SITE_PASSWORD (at least ${MIN_LENGTH} characters) in Netlify's environment variables, then redeploy.`, { form: false });
+    return page(503, `Site locked: SITE_PASSWORD is set but too short. Use at least ${MIN_LENGTH} characters, then redeploy.`, { form: false });
   }
 
   const url = new URL(request.url);

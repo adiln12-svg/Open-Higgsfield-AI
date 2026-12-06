@@ -14,6 +14,13 @@ const SESSION_DAYS = 30;
 const MIN_LENGTH = 20;
 const UNLOCK_PATH = '/__unlock';
 const LOCK_PATH = '/__lock';
+const STATUS_PATH = '/__lock-status';
+
+// SameSite=Lax, not Strict: the site also sits behind Netlify's own login,
+// which brings visitors back via app.netlify.com (a cross-site hop), and
+// browsers drop Strict cookies on that. Lax is still never sent on
+// cross-site POSTs or in iframes.
+const COOKIE_ATTRS = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 
 const encoder = new TextEncoder();
 
@@ -59,6 +66,44 @@ const SECURITY_HEADERS = {
   'X-Robots-Tag': 'noindex, nofollow',
 };
 
+function json(status, body, extra = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...SECURITY_HEADERS, ...extra } });
+}
+
+// Submits the form with fetch so the page can say exactly what happened.
+// Without JavaScript the form still posts normally.
+const UNLOCK_SCRIPT = `
+const form = document.getElementById('unlock');
+const msg = document.getElementById('msg');
+const btn = form.querySelector('button');
+const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#8f8' : '#f88'; };
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  btn.disabled = true; btn.textContent = 'Checking...'; say('', true);
+  try {
+    const res = await fetch('${UNLOCK_PATH}', {
+      method: 'POST', credentials: 'same-origin', redirect: 'manual',
+      headers: { 'x-site-lock': '1' },
+      body: new URLSearchParams({ password: form.password.value }),
+    });
+    const type = res.headers.get('content-type') || '';
+    if (res.type === 'opaqueredirect' || !type.includes('json')) {
+      say('Blocked before reaching the lock (code N' + (res.status || 'R') + '). Make sure you are logged in to Netlify, then try again.');
+      return;
+    }
+    const data = await res.json();
+    if (!data.ok) { say('Wrong password.'); return; }
+    say('Unlocked. Opening...', true);
+    const st = await fetch('${STATUS_PATH}', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.json()).catch(() => ({}));
+    if (!st.unlocked) { say('Password accepted, but your browser did not keep the unlock (code C). Allow cookies for this site and try again.'); return; }
+    window.location.replace('/');
+  } catch (err) {
+    say('Could not reach the lock (code F): ' + (err && err.message || err));
+  } finally {
+    btn.disabled = false; btn.textContent = 'Unlock';
+  }
+});`;
+
 function page(status, message, { form = true } = {}) {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -71,12 +116,12 @@ function page(status, message, { form = true } = {}) {
   button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#ff2d2d;color:#000;font-weight:800;font-size:15px;cursor:pointer}
   p{color:#f88;font-size:13px;text-align:center;margin:14px 0 0}
 </style></head><body>
-${form ? `<form method="POST" action="${UNLOCK_PATH}">
+${form ? `<form id="unlock" method="POST" action="${UNLOCK_PATH}">
   <h1>Locked</h1>
   <input type="password" name="password" autocomplete="current-password" placeholder="Password" autofocus required>
   <button type="submit">Unlock</button>
-  ${message ? `<p>${message}</p>` : ''}
-</form>` : `<div class="box"><h1>Locked</h1><p>${message}</p></div>`}
+  <p id="msg">${message || ''}</p>
+</form><script>${UNLOCK_SCRIPT}</script>` : `<div class="box"><h1>Locked</h1><p>${message}</p></div>`}
 </body></html>`;
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS } });
 }
@@ -100,7 +145,7 @@ export default async (request, context) => {
   if (url.pathname === LOCK_PATH) {
     return new Response(null, {
       status: 303,
-      headers: { Location: '/', 'Set-Cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`, ...SECURITY_HEADERS },
+      headers: { Location: '/', 'Set-Cookie': `${COOKIE}=; Max-Age=0; ${COOKIE_ATTRS}`, ...SECURITY_HEADERS },
     });
   }
 
@@ -109,21 +154,28 @@ export default async (request, context) => {
     try { supplied = String((await request.formData()).get('password') || ''); } catch { /* bad form */ }
     // Compare HMACs so the comparison takes the same time whatever was typed.
     const ok = safeEqual(await hmacHex(password, `check:${supplied}`), await hmacHex(password, `check:${password}`));
+    const wantsJson = request.headers.get('x-site-lock') === '1';
     if (!ok) {
       await new Promise(r => setTimeout(r, 1500)); // slow down guessing
+      if (wantsJson) return json(401, { ok: false });
       return page(401, 'Wrong password.');
     }
+    const cookie = `${COOKIE}=${await makeToken(password)}; Max-Age=${SESSION_DAYS * 86400}; ${COOKIE_ATTRS}`;
+    if (wantsJson) return json(200, { ok: true }, { 'Set-Cookie': cookie });
     return new Response(null, {
       status: 303,
       headers: {
         Location: '/',
-        'Set-Cookie': `${COOKIE}=${await makeToken(password)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Strict`,
+        'Set-Cookie': cookie,
         ...SECURITY_HEADERS,
       },
     });
   }
 
-  if (await validToken(password, readCookie(request, COOKIE))) {
+  const unlocked = await validToken(password, readCookie(request, COOKIE));
+  // Lets the unlock script check that the browser kept the cookie.
+  if (url.pathname === STATUS_PATH) return json(200, { unlocked });
+  if (unlocked) {
     return context.next();
   }
   return page(401, '');

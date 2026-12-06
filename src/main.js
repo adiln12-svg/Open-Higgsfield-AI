@@ -3,6 +3,11 @@ import { Header } from './components/Header.js';
 import { ImageStudio } from './components/ImageStudio.js';
 import { BackendModal } from './components/BackendModal.js';
 import { AuthModal } from './components/AuthModal.js';
+import { installMediaFallback } from './lib/mediaProxy.js';
+
+// Previews of kie.ai results fall back to this site's media proxy when the
+// result host is blocked on the visitor's network.
+installMediaFallback();
 
 const app = document.querySelector('#app');
 let contentArea;

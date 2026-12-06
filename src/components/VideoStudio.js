@@ -1,4 +1,5 @@
 import { kie } from '../lib/kie.js';
+import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
 import { t2vModels, getAspectRatiosForVideoModel, getDurationsForModel, getResolutionsForVideoModel, i2vModels, getAspectRatiosForI2VModel, getDurationsForI2VModel, getResolutionsForI2VModel, v2vModels, getModesForModel } from '../lib/models.js';
 import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
@@ -803,7 +804,8 @@ export function VideoStudio() {
     // --- Helper: Download file ---
     const downloadFile = async (url, filename) => {
         try {
-            const response = await fetch(url);
+            // Falls back to this site's media proxy if the result host is blocked.
+            const response = await fetchMedia(url);
             const blob = await response.blob();
             const blobUrl = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -814,7 +816,8 @@ export function VideoStudio() {
             document.body.removeChild(a);
             URL.revokeObjectURL(blobUrl);
         } catch (err) {
-            window.open(url, '_blank');
+            // Fallback: let this site's media proxy serve the file as a download
+            window.open(proxiedMediaUrl(url, filename), '_blank');
         }
     };
 

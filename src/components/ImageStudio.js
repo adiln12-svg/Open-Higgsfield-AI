@@ -24,6 +24,13 @@ function createInlineInstructions(type) {
 
 export function ImageStudio() {
     const container = document.createElement('div');
+
+    // Button labels are looked up inside this studio (not the whole page),
+    // and a missing label is skipped instead of crashing (e.g. "Image upload
+    // failed: Cannot set properties of null").
+    const findLabel = (id) => container.querySelector('#' + id) || document.getElementById(id);
+    const setLabel = (id, text) => { const el = findLabel(id); if (el) el.textContent = text; };
+    const getLabel = (id) => findLabel(id)?.textContent ?? '';
     container.className = 'w-full h-full flex flex-col items-center justify-center bg-app-bg relative p-4 md:p-6 overflow-y-auto custom-scrollbar overflow-x-hidden';
 
     // --- State ---
@@ -112,11 +119,11 @@ export function ImageStudio() {
                 selectedModel = i2iModels[0].id;
                 selectedModelName = i2iModels[0].name;
                 selectedAr = getAspectRatiosForI2IModel(selectedModel)[0];
-                document.getElementById('model-btn-label').textContent = selectedModelName;
-                document.getElementById('ar-btn-label').textContent = selectedAr;
+                setLabel('model-btn-label', selectedModelName);
+                setLabel('ar-btn-label', selectedAr);
                 const validResolutions = getResolutionsForI2IModel(selectedModel);
                 qualityBtn.style.display = validResolutions.length > 0 ? 'flex' : 'none';
-                if (validResolutions.length > 0) document.getElementById('quality-btn-label').textContent = validResolutions[0];
+                if (validResolutions.length > 0) setLabel('quality-btn-label', validResolutions[0]);
                 picker.setMaxImages(getMaxImagesForI2IModel(selectedModel));
             }
             textarea.placeholder = uploadedImageUrls.length > 1
@@ -129,11 +136,11 @@ export function ImageStudio() {
             selectedModel = t2iModels[0].id;
             selectedModelName = t2iModels[0].name;
             selectedAr = getAspectRatiosForModel(selectedModel)[0];
-            document.getElementById('model-btn-label').textContent = selectedModelName;
-            document.getElementById('ar-btn-label').textContent = selectedAr;
+            setLabel('model-btn-label', selectedModelName);
+            setLabel('ar-btn-label', selectedAr);
             const t2iResolutions = getResolutionsForModel(selectedModel);
             qualityBtn.style.display = t2iResolutions.length > 0 ? 'flex' : 'none';
-            if (t2iResolutions.length > 0) document.getElementById('quality-btn-label').textContent = t2iResolutions[0];
+            if (t2iResolutions.length > 0) setLabel('quality-btn-label', t2iResolutions[0]);
             picker.setMaxImages(1);
             textarea.placeholder = 'Describe the image you want to create';
         }
@@ -420,7 +427,7 @@ export function ImageStudio() {
     const toggleAdvanced = () => {
         showAdvanced = !showAdvanced;
         advancedPanel.classList.toggle('hidden', !showAdvanced);
-        document.getElementById('advanced-btn-label').textContent = showAdvanced ? 'Less' : 'Advanced';
+        setLabel('advanced-btn-label', showAdvanced ? 'Less' : 'Advanced');
     };
     
     // Add tools panel and advanced panel to container first before accessing their elements
@@ -443,7 +450,7 @@ export function ImageStudio() {
                 advancedPanel.classList.remove('hidden');
             }
         }
-        document.getElementById('tools-btn-label').textContent = showToolsPanel ? 'Tools' : 'Tools';
+        setLabel('tools-btn-label', showToolsPanel ? 'Tools' : 'Tools');
     };
     
     toolsBtn.onclick = toggleTools;
@@ -688,13 +695,13 @@ export function ImageStudio() {
                         selectedModelName = m.name;
                         const availableArs = getCurrentAspectRatios(selectedModel);
                         selectedAr = availableArs[0];
-                        document.getElementById('model-btn-label').textContent = selectedModelName;
-                        document.getElementById('ar-btn-label').textContent = selectedAr;
+                        setLabel('model-btn-label', selectedModelName);
+                        setLabel('ar-btn-label', selectedAr);
 
                         const validResolutions = getCurrentResolutions(selectedModel);
                         qualityBtn.style.display = validResolutions.length > 0 ? 'flex' : 'none';
                         if (validResolutions.length > 0) {
-                            document.getElementById('quality-btn-label').textContent = validResolutions[0];
+                            setLabel('quality-btn-label', validResolutions[0]);
                         }
 
                         // Update picker's max images when switching i2i models
@@ -736,7 +743,7 @@ export function ImageStudio() {
                 item.onclick = (e) => {
                     e.stopPropagation();
                     selectedAr = r;
-                    document.getElementById('ar-btn-label').textContent = r;
+                    setLabel('ar-btn-label', r);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -755,11 +762,11 @@ export function ImageStudio() {
                 item.className = 'flex items-center justify-between p-3.5 hover:bg-white/5 rounded-2xl cursor-pointer transition-all group';
                 item.innerHTML = `
                     <span class="text-xs font-bold text-white opacity-80 group-hover:opacity-100">${opt}</span>
-                     ${document.getElementById('quality-btn-label').textContent === opt ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff2d2d" stroke-width="4"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                     ${getLabel('quality-btn-label') === opt ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff2d2d" stroke-width="4"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
                 `;
                 item.onclick = (e) => {
                     e.stopPropagation();
-                    document.getElementById('quality-btn-label').textContent = opt;
+                    setLabel('quality-btn-label', opt);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -1038,11 +1045,11 @@ export function ImageStudio() {
         selectedModel = t2iModels[0].id;
         selectedModelName = t2iModels[0].name;
         selectedAr = getAspectRatiosForModel(selectedModel)[0];
-        document.getElementById('model-btn-label').textContent = selectedModelName;
-        document.getElementById('ar-btn-label').textContent = selectedAr;
+        setLabel('model-btn-label', selectedModelName);
+        setLabel('ar-btn-label', selectedAr);
         const resetResolutions = getResolutionsForModel(selectedModel);
         qualityBtn.style.display = resetResolutions.length > 0 ? 'flex' : 'none';
-        if (resetResolutions.length > 0) document.getElementById('quality-btn-label').textContent = resetResolutions[0];
+        if (resetResolutions.length > 0) setLabel('quality-btn-label', resetResolutions[0]);
         textarea.placeholder = 'Describe the image you want to create';
         textarea.focus();
     };
@@ -1081,7 +1088,7 @@ export function ImageStudio() {
 
         try {
             let res;
-            const qualityLabel = document.getElementById('quality-btn-label')?.textContent;
+            const qualityLabel = getLabel('quality-btn-label');
             if (imageMode) {
                 const genParams = {
                     model: selectedModel,

@@ -8,6 +8,13 @@ import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
 
 export function VideoStudio() {
     const container = document.createElement('div');
+
+    // Button labels are looked up inside this studio (not the whole page),
+    // and a missing label is skipped instead of crashing (e.g. "Image upload
+    // failed: Cannot set properties of null").
+    const findLabel = (id) => container.querySelector('#' + id) || document.getElementById(id);
+    const setLabel = (id, text) => { const el = findLabel(id); if (el) el.textContent = text; };
+    const getLabel = (id) => findLabel(id)?.textContent ?? '';
     container.className = 'w-full h-full flex flex-col items-center justify-center bg-app-bg relative p-4 md:p-6 overflow-y-auto custom-scrollbar overflow-x-hidden';
 
     // --- State ---
@@ -95,7 +102,7 @@ export function VideoStudio() {
                 imageMode = true;
                 selectedModel = i2vModels[0].id;
                 selectedModelName = i2vModels[0].name;
-                document.getElementById('v-model-btn-label').textContent = selectedModelName;
+                setLabel('v-model-btn-label', selectedModelName);
                 updateControlsForModel(selectedModel);
             }
             textarea.placeholder = 'Describe the motion or effect (optional)';
@@ -106,7 +113,7 @@ export function VideoStudio() {
             imageMode = false;
             selectedModel = t2vModels[0].id;
             selectedModelName = t2vModels[0].name;
-            document.getElementById('v-model-btn-label').textContent = selectedModelName;
+            setLabel('v-model-btn-label', selectedModelName);
             updateControlsForModel(selectedModel);
             textarea.placeholder = 'Describe the video you want to create';
             textarea.disabled = false;
@@ -173,7 +180,7 @@ export function VideoStudio() {
         showVideoIcon();
         selectedModel = t2vModels[0].id;
         selectedModelName = t2vModels[0].name;
-        document.getElementById('v-model-btn-label').textContent = selectedModelName;
+        setLabel('v-model-btn-label', selectedModelName);
         updateControlsForModel(selectedModel);
         textarea.placeholder = 'Describe the video you want to create';
         textarea.disabled = false;
@@ -219,7 +226,7 @@ export function VideoStudio() {
             v2vMode = true;
             selectedModel = v2vModels[0].id;
             selectedModelName = v2vModels[0].name;
-            document.getElementById('v-model-btn-label').textContent = selectedModelName;
+            setLabel('v-model-btn-label', selectedModelName);
             updateControlsForModel(selectedModel);
             textarea.placeholder = 'Video ready — click Generate to remove watermark';
             textarea.disabled = true;
@@ -357,7 +364,7 @@ export function VideoStudio() {
         const availableArs = getCurrentAspectRatios(modelId);
         if (availableArs.length > 0) {
             selectedAr = availableArs[0];
-            document.getElementById('v-ar-btn-label').textContent = selectedAr;
+            setLabel('v-ar-btn-label', selectedAr);
             arBtn.style.display = 'flex';
         } else {
             arBtn.style.display = 'none';
@@ -367,7 +374,7 @@ export function VideoStudio() {
         const durations = getCurrentDurations(modelId);
         if (durations.length > 0) {
             selectedDuration = durations[0];
-            document.getElementById('v-duration-btn-label').textContent = `${selectedDuration}s`;
+            setLabel('v-duration-btn-label', `${selectedDuration}s`);
             durationBtn.style.display = 'flex';
         } else {
             durationBtn.style.display = 'none';
@@ -378,7 +385,7 @@ export function VideoStudio() {
         if (resolutions.length > 0) {
             const preferred = getCurrentModels().find(m => m.id === modelId)?.resolutionDefault;
             selectedResolution = resolutions.includes(preferred) ? preferred : resolutions[0];
-            document.getElementById('v-resolution-btn-label').textContent = selectedResolution;
+            setLabel('v-resolution-btn-label', selectedResolution);
             resolutionBtn.style.display = 'flex';
         } else {
             resolutionBtn.style.display = 'none';
@@ -388,7 +395,7 @@ export function VideoStudio() {
         const qualities = getQualitiesForModel(modelId);
         if (qualities.length > 0) {
             selectedQuality = model?.inputs?.quality?.default || qualities[0];
-            document.getElementById('v-quality-btn-label').textContent = selectedQuality;
+            setLabel('v-quality-btn-label', selectedQuality);
             qualityBtn.style.display = 'flex';
         } else {
             selectedQuality = '';
@@ -399,7 +406,7 @@ export function VideoStudio() {
         const modes = getCurrentModes(modelId);
         if (modes.length > 0) {
             selectedMode = model?.inputs?.mode?.default || modes[0];
-            document.getElementById('v-mode-btn-label').textContent = selectedMode;
+            setLabel('v-mode-btn-label', selectedMode);
             modeBtn.style.display = 'flex';
         } else {
             selectedMode = '';
@@ -465,7 +472,7 @@ export function VideoStudio() {
                         uploadedImageUrl = null;
                         selectedModel = m.id;
                         selectedModelName = m.name;
-                        document.getElementById('v-model-btn-label').textContent = selectedModelName;
+                        setLabel('v-model-btn-label', selectedModelName);
                         updateControlsForModel(selectedModel);
                         textarea.placeholder = 'Upload a video using the 🎥 button, then click Generate';
                         textarea.disabled = true;
@@ -479,7 +486,7 @@ export function VideoStudio() {
                         }
                         selectedModel = m.id;
                         selectedModelName = m.name;
-                        document.getElementById('v-model-btn-label').textContent = selectedModelName;
+                        setLabel('v-model-btn-label', selectedModelName);
                         updateControlsForModel(selectedModel);
                         textarea.placeholder = imageMode ? 'Describe the motion or effect (optional)' : 'Describe the video you want to create';
                     }
@@ -535,7 +542,7 @@ export function VideoStudio() {
                 item.onclick = (e) => {
                     e.stopPropagation();
                     selectedAr = r;
-                    document.getElementById('v-ar-btn-label').textContent = r;
+                    setLabel('v-ar-btn-label', r);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -558,7 +565,7 @@ export function VideoStudio() {
                 item.onclick = (e) => {
                     e.stopPropagation();
                     selectedDuration = d;
-                    document.getElementById('v-duration-btn-label').textContent = `${d}s`;
+                    setLabel('v-duration-btn-label', `${d}s`);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -580,7 +587,7 @@ export function VideoStudio() {
                 item.onclick = (e) => {
                     e.stopPropagation();
                     selectedQuality = q;
-                    document.getElementById('v-quality-btn-label').textContent = q;
+                    setLabel('v-quality-btn-label', q);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -603,7 +610,7 @@ export function VideoStudio() {
                 item.onclick = (e) => {
                     e.stopPropagation();
                     selectedResolution = r;
-                    document.getElementById('v-resolution-btn-label').textContent = r;
+                    setLabel('v-resolution-btn-label', r);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -625,7 +632,7 @@ export function VideoStudio() {
                 item.onclick = (e) => {
                     e.stopPropagation();
                     selectedMode = m;
-                    document.getElementById('v-mode-btn-label').textContent = m;
+                    setLabel('v-mode-btn-label', m);
                     closeDropdown();
                 };
                 list.appendChild(item);
@@ -898,7 +905,7 @@ export function VideoStudio() {
         showVideoIcon();
         selectedModel = t2vModels[0].id;
         selectedModelName = t2vModels[0].name;
-        document.getElementById('v-model-btn-label').textContent = selectedModelName;
+        setLabel('v-model-btn-label', selectedModelName);
         updateControlsForModel(selectedModel);
         textarea.placeholder = 'Describe the video you want to create';
         textarea.disabled = false;
@@ -914,7 +921,7 @@ export function VideoStudio() {
         imageMode = false;
         selectedModel = 'seedance-v2.0-extend';
         selectedModelName = 'Seedance 2.0 Extend';
-        document.getElementById('v-model-btn-label').textContent = selectedModelName;
+        setLabel('v-model-btn-label', selectedModelName);
         updateControlsForModel(selectedModel);
         textarea.placeholder = 'Optional: describe how to continue the video...';
         textarea.focus();

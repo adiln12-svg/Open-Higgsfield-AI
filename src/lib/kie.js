@@ -2,6 +2,18 @@ import { getModelById, getVideoModelById, getI2IModelById, getI2VModelById } fro
 import * as cf from './api.js';
 import { shrinkImage } from './shrinkImage.js';
 
+// Plain-English error text, with kie.ai's own message kept in full.
+function kieErrorText(code, msg) {
+    const said = msg || 'Unknown error';
+    if (Number(code) === 402) {
+        return 'Not enough Kie.ai credits for this generation, so Kie.ai did not start it (nothing was charged).\n\n'
+            + 'Videos cost per second, and with a reference video Kie.ai also charges for the length of your uploaded video. '
+            + 'To make it cheaper: use a shorter reference video, a shorter length, or 480p/720p, or try the Flash model. '
+            + 'Or top up at kie.ai.\n\nKie.ai said: ' + said;
+    }
+    return `KIE Error ${code}: ${said}`;
+}
+
 const KIE_BASE = 'https://api.kie.ai';
 
 // When the content-factory backend session is active (cf marker in
@@ -45,7 +57,7 @@ export class KieClient {
         console.log('[Kie] Submit Response:', json);
 
         if (json.code && json.code !== 200) {
-            throw new Error(`KIE Error ${json.code}: ${json.msg || 'Unknown error'}`);
+            throw new Error(kieErrorText(json.code, json.msg));
         }
 
         const taskId = json.data?.taskId;
@@ -362,7 +374,7 @@ export class KieClient {
             }
 
             const json = await response.json();
-            if (json.code && json.code !== 200) throw new Error(`KIE Error ${json.code}: ${json.msg}`);
+            if (json.code && json.code !== 200) throw new Error(kieErrorText(json.code, json.msg));
 
             const taskId = json.data?.taskId;
             if (!taskId) return json;

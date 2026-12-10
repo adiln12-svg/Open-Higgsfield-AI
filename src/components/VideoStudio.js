@@ -1172,7 +1172,9 @@ export function VideoStudio() {
             console.error(e);
             // Restore hero so the page doesn't look broken after a failed generation
             hero.classList.remove('opacity-0', 'scale-95', '-translate-y-10', 'pointer-events-none');
-            generateBtn.innerHTML = `Error: ${e.message.slice(0, 60)}`;
+            generateBtn.innerHTML = `Error — see message`;
+            // Show the whole message (the button only has room for a few words).
+            setTimeout(() => alert(e.message), 50);
             setTimeout(() => {
                 generateBtn.innerHTML = `Generate ✨`;
             }, 4000);

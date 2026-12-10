@@ -157,6 +157,7 @@ export class KieClient {
         const modelInfo = getModelById(id) || { id, endpoint: id };
         // GPT Image 2.6 registry ids are the exact kie model names.
         if (id.startsWith('gpt-image-2-6/')) return { ...modelInfo, slug: id };
+        if (modelInfo.direct) return { ...modelInfo, slug: id };
         if (id.includes('nano-banana-pro')) return { ...modelInfo, slug: 'nano-banana-pro' };
         if (id.includes('nano-banana-2')) return { ...modelInfo, slug: 'nano-banana-2' };
         if (id.includes('nano-banana')) return { ...modelInfo, slug: 'nano-banana' };
@@ -167,6 +168,7 @@ export class KieClient {
     _editModel(id) {
         const modelInfo = getI2IModelById(id) || { id, endpoint: id };
         if (id.startsWith('gpt-image-2-6/')) return { ...modelInfo, slug: id, mode: 'input_urls' };
+        if (modelInfo.direct) return { ...modelInfo, slug: id };
         if (id.includes('qwen')) return { ...modelInfo, slug: 'qwen/image-to-image', mode: 'single' };
         if (id.includes('gpt')) return { ...modelInfo, slug: 'gpt-image-2-image-to-image', mode: 'input_urls' };
         if (id.includes('nano-banana-pro')) return { ...modelInfo, slug: 'nano-banana-pro', mode: 'image_input' };
@@ -175,7 +177,20 @@ export class KieClient {
         return { ...modelInfo, slug: 'nano-banana-edit', mode: 'image_input' };
     }
 
+    // Registry models marked `direct` take their field names from the registry.
+    _directImageInput(params, model) {
+        const input = {};
+        if (params.prompt) input.prompt = params.prompt;
+        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+        const resField = model.resolutionField || 'resolution';
+        if (params[resField]) input[resField] = params[resField];
+        const images = params.images_list?.length ? params.images_list : (params.image_url ? [params.image_url] : null);
+        if (images && model.images?.param) input[model.images.param] = images.slice(0, model.images.max || images.length);
+        return input;
+    }
+
     _imageInput(params, settings) {
+        if (settings?.direct) return this._directImageInput(params, settings);
         // GPT Image 2.6 rejects 'jpg' (Economy only outputs png).
         const input = { output_format: String(params.model || '').startsWith('gpt-image-2-6/') ? 'png' : 'jpg' };
         if (params.prompt) input.prompt = params.prompt;
@@ -195,6 +210,8 @@ export class KieClient {
     _videoModel(id, kind, hasImage) {
         const registry = kind === 'i2v' ? getI2VModelById(id) : getVideoModelById(id);
         const info = { ...registry } || { id, endpoint: id };
+
+        if (registry?.direct) return { ...info, family: 'jobs', model: id, direct: true };
 
         if (id.includes('veo')) {
             const isFast = id.includes('fast');
@@ -230,6 +247,17 @@ export class KieClient {
     }
 
     _videoInput(params, settings) {
+        if (settings.direct) {
+            const input = {};
+            if (params.prompt) input.prompt = params.prompt;
+            if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+            if (params.resolution) input.resolution = params.resolution;
+            if (params.duration) input.duration = Number(params.duration);
+            if (params.image_url && settings.images?.param) {
+                input[settings.images.param] = settings.images.single ? params.image_url : [params.image_url];
+            }
+            return input;
+        }
         const input = {};
         if (params.prompt) input.prompt = params.prompt;
         if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
@@ -258,7 +286,7 @@ export class KieClient {
         const bridge = cfPath();
         if (bridge) return bridge.generateImage(params);
         const modelInfo = this._imageModel(params.model);
-        const settings = { mode: params.image_url ? 'image_input' : null };
+        const settings = modelInfo.direct ? modelInfo : { mode: params.image_url ? 'image_input' : null };
         const input = this._imageInput(params, settings);
 
         const result = await this._submitTask(modelInfo.slug, input, { onRequestId: params.onRequestId });

@@ -643,6 +643,70 @@ export const t2vModels = [
     "hasDuration": true
   }
 ];
+// --- Newer kie.ai models (Dec 2026) ----------------------------------------
+// `direct: true` means the id is the exact kie model name and src/lib/kie.js
+// builds the request straight from these fields (images.param, resolutionField,
+// images.single for a single first-frame URL). Field values come from the
+// OpenAPI specs on docs.kie.ai/market.
+const VIDEO_ASPECTS = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
+const newImageModels = [
+  { id: 'seedream/5-5-text-to-image', label: 'Seedream 5.5', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'ByteDance Seedream 5.5. Text-to-image up to 3K.',
+    aspects: ['1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '21:9'],
+    resolutionField: 'size', resolutions: ['1K', '1.5K', '2K', '3K'], resolutionDefault: '2K' },
+  { id: 'nano-banana-3', label: 'Nano Banana 3', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Google Nano Banana 3. Text-to-image up to 8K.',
+    aspects: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1', '1:8', '8:1'],
+    resolutions: ['1K', '2K', '4K', '8K'], resolutionDefault: '1K' },
+  { id: 'kling-4-0/image', label: 'Kling Image 4.0', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Kling Image 4.0. Text-to-image, 2K to 8K.',
+    aspects: ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'],
+    resolutions: ['2k', '4k', '8k'], resolutionDefault: '2k' },
+];
+const newEditModels = [
+  { id: 'seedream/5-5-image-to-image', label: 'Seedream 5.5 Edit', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Seedream 5.5 editing with up to 10 reference images.',
+    images: { param: 'image_urls', max: 10, required: true },
+    aspects: ['auto', '1:1', '4:3', '3:4', '16:9', '9:16', '2:3', '3:2', '21:9'],
+    resolutionField: 'size', resolutions: ['1K', '1.5K', '2K', '3K'], resolutionDefault: '2K' },
+  { id: 'nano-banana-3', label: 'Nano Banana 3 Edit', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Nano Banana 3 editing with up to 14 reference images.',
+    images: { param: 'image_input', max: 14, required: false },
+    aspects: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'],
+    resolutions: ['1K', '2K', '4K', '8K'], resolutionDefault: '1K' },
+  { id: 'kling-4-0/image', label: 'Kling Image 4.0 Edit', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Kling Image 4.0 with up to 10 reference images.',
+    images: { param: 'image_urls', max: 10, required: false },
+    aspects: ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'],
+    resolutions: ['2k', '4k', '8k'], resolutionDefault: '2k' },
+];
+const newVideoModels = [
+  { id: 'happywan/video', label: 'HappyWan', kind: 'video', api: 'jobs', direct: true,
+    blurb: 'HappyWan video, up to 45s at 1080p, with audio. Text or start image.',
+    images: { param: 'first_frame_url', max: 1, required: false, single: true },
+    aspects: ['adaptive', ...VIDEO_ASPECTS], resolutions: ['480P', '720P', '1080P'], resolutionDefault: '1080P',
+    durations: [5, 10, 15, 20, 30, 45], hasDuration: true },
+  { id: 'happywan/video-prime', label: 'HappyWan Prime', kind: 'video', api: 'jobs', direct: true,
+    blurb: 'Higher-quality HappyWan, up to 45s at 1080p, with audio.',
+    images: { param: 'first_frame_url', max: 1, required: false, single: true },
+    aspects: ['adaptive', ...VIDEO_ASPECTS], resolutions: ['480P', '720P', '1080P'], resolutionDefault: '1080P',
+    durations: [5, 10, 15, 20, 30, 45], hasDuration: true },
+  { id: 'kling-4.0/keyframe-to-video', label: 'Kling 4.0', kind: 'video', api: 'jobs', direct: true,
+    blurb: 'Kling 4.0, up to 30s and 4K. Text, or a start image.',
+    images: { param: 'first_frame_url', max: 1, required: false, single: true },
+    aspects: VIDEO_ASPECTS, resolutions: ['720p', '1080p', '4k'], resolutionDefault: '720p',
+    durations: [5, 10, 15, 20, 30], hasDuration: true },
+  { id: 'kling-4.0/flash-keyframe-to-video', label: 'Kling 4.0 Flash', kind: 'video', api: 'jobs', direct: true,
+    blurb: 'Faster, cheaper Kling 4.0. Up to 20s at 720p.',
+    images: { param: 'first_frame_url', max: 1, required: false, single: true },
+    aspects: VIDEO_ASPECTS, resolutions: ['720p'], resolutionDefault: '720p',
+    durations: [5, 10, 15, 20], hasDuration: true },
+];
+// After the GPT Image 2.6 entries (3 each) and Seedance 2.5 (2), so those stay the defaults.
+t2iModels.splice(3, 0, ...newImageModels);
+i2iModels.splice(3, 0, ...newEditModels);
+t2vModels.splice(2, 0, ...newVideoModels);
+
 // Image-to-video: every registry video model that accepts image input
 // (the kie registry has no separate i2v list; Seedance/Kling/HappyHorse
 // take reference images via their `images` param).

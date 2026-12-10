@@ -1,6 +1,6 @@
 import { kie } from '../lib/kie.js';
 import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
-import { t2vModels, getAspectRatiosForVideoModel, getDurationsForModel, getResolutionsForVideoModel, i2vModels, getAspectRatiosForI2VModel, getDurationsForI2VModel, getResolutionsForI2VModel, v2vModels, getModesForModel } from '../lib/models.js';
+import { t2vModels, getAspectRatiosForVideoModel, getDurationsForModel, getResolutionsForVideoModel, i2vModels, getAspectRatiosForI2VModel, getDurationsForI2VModel, getResolutionsForI2VModel, v2vModels, refModels, getModesForModel } from '../lib/models.js';
 import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
@@ -35,8 +35,16 @@ export function VideoStudio() {
     let imageMode = false; // false = t2v models, true = i2v models
     let v2vMode = false;   // true = video-to-video tools mode
     let uploadedVideoUrl = null;
+    // Two tabs: 'refs' (text + any number of reference images + optional
+    // reference video) and 'frames' (start frame + optional end frame).
+    let videoTab = 'refs';
+    let refImageUrls = [];
+    let endFrameUrl = null;
 
-    const getCurrentModels = () => v2vMode ? v2vModels : (imageMode ? i2vModels : t2vModels);
+    const getCurrentModels = () => videoTab === 'frames' ? i2vModels
+        : v2vMode ? v2vModels
+        : refImageUrls.length ? refModels
+        : t2vModels;
     const getCurrentAspectRatios = (id) => imageMode ? getAspectRatiosForI2VModel(id) : getAspectRatiosForVideoModel(id);
     const getCurrentDurations = (id) => imageMode ? getDurationsForI2VModel(id) : getDurationsForModel(id);
     const getCurrentResolutions = (id) => imageMode ? getResolutionsForI2VModel(id) : getResolutionsForVideoModel(id);
@@ -88,39 +96,49 @@ export function VideoStudio() {
     topRow.className = 'flex items-start gap-5 px-2';
 
     // --- Image Upload Picker (Image-to-Video) ---
+    // Start frame ("Start & End Frame" tab)
     const picker = createUploadPicker({
         anchorContainer: container,
-        onSelect: ({ url }) => {
-            uploadedImageUrl = url;
-            // Clear video mode if active
-            if (v2vMode) {
-                uploadedVideoUrl = null;
-                v2vMode = false;
-                showVideoIcon();
-            }
-            if (!imageMode) {
-                imageMode = true;
-                selectedModel = i2vModels[0].id;
-                selectedModelName = i2vModels[0].name;
-                setLabel('v-model-btn-label', selectedModelName);
-                updateControlsForModel(selectedModel);
-            }
-            textarea.placeholder = 'Describe the motion or effect (optional)';
-            textarea.disabled = false;
-        },
-        onClear: () => {
-            uploadedImageUrl = null;
-            imageMode = false;
-            selectedModel = t2vModels[0].id;
-            selectedModelName = t2vModels[0].name;
-            setLabel('v-model-btn-label', selectedModelName);
-            updateControlsForModel(selectedModel);
-            textarea.placeholder = 'Describe the video you want to create';
-            textarea.disabled = false;
-        }
+        onSelect: ({ url }) => { uploadedImageUrl = url; updatePlaceholder(); },
+        onClear: () => { uploadedImageUrl = null; updatePlaceholder(); }
     });
-    topRow.appendChild(picker.trigger);
+    // End frame ("Start & End Frame" tab, models that support it)
+    const endPicker = createUploadPicker({
+        anchorContainer: container,
+        onSelect: ({ url }) => { endFrameUrl = url; updatePlaceholder(); },
+        onClear: () => { endFrameUrl = null; updatePlaceholder(); }
+    });
+    // Reference images ("References" tab): as many as the model takes
+    const refPicker = createUploadPicker({
+        anchorContainer: container,
+        maxImages: defaultModel.refs?.max || 50,
+        onSelect: ({ url, urls }) => { refImageUrls = urls || [url]; chooseModelForState(); },
+        onClear: () => { refImageUrls = []; chooseModelForState(); }
+    });
+
+    const frameSlot = (trigger, caption) => {
+        const w = document.createElement('div');
+        w.className = 'flex flex-col items-center shrink-0';
+        const cap = document.createElement('div');
+        cap.className = 'text-[9px] font-bold text-muted uppercase tracking-wider mt-0.5';
+        cap.textContent = caption;
+        w.appendChild(trigger);
+        w.appendChild(cap);
+        return w;
+    };
+    const startWrap = frameSlot(picker.trigger, 'Start');
+    const endWrap = frameSlot(endPicker.trigger, 'End');
+    const framesGroup = document.createElement('div');
+    framesGroup.className = 'gap-2 shrink-0';
+    framesGroup.style.display = 'none';
+    framesGroup.appendChild(startWrap);
+    framesGroup.appendChild(endWrap);
+    const refWrap = frameSlot(refPicker.trigger, 'Images');
+    topRow.appendChild(framesGroup);
+    topRow.appendChild(refWrap);
     container.appendChild(picker.panel);
+    container.appendChild(endPicker.panel);
+    container.appendChild(refPicker.panel);
 
     // --- Video Upload Picker (Video-to-Video) ---
     const videoFileInput = document.createElement('input');
@@ -130,7 +148,7 @@ export function VideoStudio() {
 
     const videoPickerBtn = document.createElement('button');
     videoPickerBtn.type = 'button';
-    videoPickerBtn.title = 'Upload video to remove watermark';
+    videoPickerBtn.title = 'Add a reference video';
     videoPickerBtn.className = 'w-10 h-10 shrink-0 rounded-xl border transition-all flex items-center justify-center relative overflow-hidden mt-1.5 bg-white/5 border-white/10 hover:bg-white/10 hover:border-primary/40 group';
 
     const videoIconEl = document.createElement('div');
@@ -156,7 +174,7 @@ export function VideoStudio() {
         videoReadyEl.classList.add('hidden'); videoReadyEl.classList.remove('flex');
         videoPickerBtn.classList.remove('border-primary/60');
         videoPickerBtn.classList.add('border-white/10');
-        videoPickerBtn.title = 'Upload video to remove watermark';
+        videoPickerBtn.title = 'Add a reference video';
     };
 
     const showVideoSpinner = () => {
@@ -178,11 +196,7 @@ export function VideoStudio() {
         uploadedVideoUrl = null;
         v2vMode = false;
         showVideoIcon();
-        selectedModel = t2vModels[0].id;
-        selectedModelName = t2vModels[0].name;
-        setLabel('v-model-btn-label', selectedModelName);
-        updateControlsForModel(selectedModel);
-        textarea.placeholder = 'Describe the video you want to create';
+        chooseModelForState();
         textarea.disabled = false;
     };
 
@@ -212,25 +226,13 @@ export function VideoStudio() {
             uploadedVideoUrl = url;
             showVideoReady(file.name);
 
-            // Switch to v2v mode
-            if (imageMode) {
-                picker.reset();
-                uploadedImageUrl = null;
-                imageMode = false;
-            }
             if (!v2vModels.length) {
                 showVideoIcon();
                 alert('Video-to-video is not available yet — no v2v models are in the registry.');
                 return;
             }
-            if (!v2vMode || !v2vModels.some(m => m.id === selectedModel)) {
-                selectedModel = v2vModels[0].id;
-                selectedModelName = v2vModels[0].name;
-            }
             v2vMode = true;
-            setLabel('v-model-btn-label', selectedModelName);
-            updateControlsForModel(selectedModel);
-            textarea.placeholder = 'Video ready — describe what to change (pick a video model above)';
+            chooseModelForState();
             textarea.disabled = false;
         } catch (err) {
             console.error('[VideoStudio] Video upload failed:', err);
@@ -254,6 +256,79 @@ export function VideoStudio() {
 
     topRow.appendChild(textarea);
     bar.appendChild(topRow);
+
+    // --- Tabs: References / Start & End Frame ---
+    const tabsRow = document.createElement('div');
+    tabsRow.className = 'flex flex-wrap items-center gap-2 px-2';
+    const makeTab = (id, text) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = id;
+        b.textContent = text;
+        tabsRow.appendChild(b);
+        return b;
+    };
+    const refsTabBtn = makeTab('v-tab-refs', 'References');
+    const framesTabBtn = makeTab('v-tab-frames', 'Start & End Frame');
+    const framesNote = document.createElement('span');
+    framesNote.className = 'text-[10px] text-muted';
+    framesNote.textContent = "A reference video can't be added here: Kie.ai doesn't allow it together with start/end frames.";
+    tabsRow.appendChild(framesNote);
+    bar.insertBefore(tabsRow, topRow);
+
+    const paintTabs = () => {
+        const on = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-black';
+        const off = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white/5 text-secondary hover:bg-white/10';
+        refsTabBtn.className = videoTab === 'refs' ? on : off;
+        framesTabBtn.className = videoTab === 'frames' ? on : off;
+        framesNote.style.display = videoTab === 'frames' ? '' : 'none';
+        framesGroup.style.display = videoTab === 'frames' ? 'flex' : 'none';
+        refWrap.style.display = videoTab === 'refs' ? 'flex' : 'none';
+        videoPickerBtn.style.display = videoTab === 'refs' ? '' : 'none';
+    };
+
+    const updatePlaceholder = () => {
+        if (videoTab === 'frames') {
+            textarea.placeholder = uploadedImageUrl
+                ? 'Describe the motion (optional)'
+                : 'Add a start frame (and an end frame if you like), then describe the motion';
+        } else if (v2vMode) {
+            textarea.placeholder = uploadedVideoUrl
+                ? 'Describe what to do with your video'
+                : 'Upload a video using the 🎥 button, then describe what you want';
+        } else if (refImageUrls.length) {
+            textarea.placeholder = `${refImageUrls.length} reference image${refImageUrls.length > 1 ? 's' : ''} — describe the video you want`;
+        } else {
+            textarea.placeholder = 'Describe the video you want to create';
+        }
+    };
+
+    // Keep the chosen model if it fits what's uploaded, otherwise pick the first that does.
+    const chooseModelForState = () => {
+        const list = getCurrentModels();
+        const keep = list.find(m => m.id === selectedModel);
+        const m = keep || list[0];
+        selectedModel = m.id;
+        selectedModelName = m.name;
+        setLabel('v-model-btn-label', selectedModelName);
+        updateControlsForModel(selectedModel);
+        updatePlaceholder();
+    };
+
+    const setTab = (tab) => {
+        if (videoTab === tab) return;
+        videoTab = tab;
+        picker.reset(); endPicker.reset(); refPicker.reset();
+        uploadedImageUrl = null; endFrameUrl = null; refImageUrls = [];
+        if (uploadedVideoUrl || v2vMode) { uploadedVideoUrl = null; v2vMode = false; showVideoIcon(); }
+        imageMode = tab === 'frames';
+        textarea.disabled = false;
+        paintTabs();
+        chooseModelForState();
+    };
+    refsTabBtn.onclick = (e) => { e.stopPropagation(); setTab('refs'); };
+    framesTabBtn.onclick = (e) => { e.stopPropagation(); setTab('frames'); };
+    paintTabs();
 
     // Extend mode banner (shown when extend model is active, not editable by user)
     const extendBanner = document.createElement('div');
@@ -403,6 +478,12 @@ export function VideoStudio() {
             modeBtn.style.display = 'none';
         }
 
+        // Reference-image limit and end-frame slot follow the chosen model
+        if (videoTab === 'refs') refPicker.setMaxImages(model?.imageMax || model?.refs?.max || 50);
+        const endOk = videoTab === 'frames' && !!model?.lastFrame;
+        endWrap.style.display = endOk ? 'flex' : 'none';
+        if (!endOk && endFrameUrl) { endFrameUrl = null; endPicker.reset(); }
+
         // Extend banner (extend model only)
         if (model?.requiresRequestId) {
             extendBanner.classList.remove('hidden');
@@ -457,14 +538,11 @@ export function VideoStudio() {
                     if (isV2V) {
                         // Switch to v2v mode
                         v2vMode = true;
-                        imageMode = false;
-                        picker.reset();
-                        uploadedImageUrl = null;
                         selectedModel = m.id;
                         selectedModelName = m.name;
                         setLabel('v-model-btn-label', selectedModelName);
                         updateControlsForModel(selectedModel);
-                        textarea.placeholder = uploadedVideoUrl ? 'Describe what to change in your video' : 'Upload a video using the 🎥 button, then describe what you want';
+                        updatePlaceholder();
                         textarea.disabled = false;
                     } else {
                         // Leaving v2v mode if was in it
@@ -478,7 +556,7 @@ export function VideoStudio() {
                         selectedModelName = m.name;
                         setLabel('v-model-btn-label', selectedModelName);
                         updateControlsForModel(selectedModel);
-                        textarea.placeholder = imageMode ? 'Describe the motion or effect (optional)' : 'Describe the video you want to create';
+                        updatePlaceholder();
                     }
                     closeDropdown();
                 };
@@ -490,14 +568,14 @@ export function VideoStudio() {
                 const lf = filter.toLowerCase();
 
                 // Regular generation models (always t2v or i2v, never v2v)
-                const generationModels = imageMode ? i2vModels : t2vModels;
+                const generationModels = videoTab === 'frames' ? i2vModels : (refImageUrls.length ? refModels : t2vModels);
                 const filteredMain = sortByPriceDesc(generationModels)
                     .filter(m => m.name.toLowerCase().includes(lf) || m.id.toLowerCase().includes(lf));
                 filteredMain.forEach(m => list.appendChild(makeModelItem(m, false)));
 
                 // Video Tools section
                 const filteredV2V = sortByPriceDesc(v2vModels).filter(m => m.name.toLowerCase().includes(lf) || m.id.toLowerCase().includes(lf));
-                if (filteredV2V.length > 0) {
+                if (filteredV2V.length > 0 && videoTab === 'refs') {
                     const sectionLabel = document.createElement('div');
                     sectionLabel.className = 'text-[10px] font-bold text-orange-400/70 uppercase tracking-widest px-3 py-2 mt-1 border-t border-white/5';
                     sectionLabel.textContent = 'Video Tools';
@@ -887,17 +965,13 @@ export function VideoStudio() {
     newPromptBtn.onclick = () => {
         resetToPromptBar();
         textarea.value = '';
-        picker.reset();
-        uploadedImageUrl = null;
-        imageMode = false;
+        picker.reset(); endPicker.reset(); refPicker.reset();
+        uploadedImageUrl = null; endFrameUrl = null; refImageUrls = [];
+        imageMode = videoTab === 'frames';
         uploadedVideoUrl = null;
         v2vMode = false;
         showVideoIcon();
-        selectedModel = t2vModels[0].id;
-        selectedModelName = t2vModels[0].name;
-        setLabel('v-model-btn-label', selectedModelName);
-        updateControlsForModel(selectedModel);
-        textarea.placeholder = 'Describe the video you want to create';
+        chooseModelForState();
         textarea.disabled = false;
         textarea.focus();
     };
@@ -906,6 +980,7 @@ export function VideoStudio() {
         if (!lastGenerationId) return;
         resetToPromptBar();
         textarea.value = '';
+        setTab('refs');
         picker.reset();
         uploadedImageUrl = null;
         imageMode = false;
@@ -973,7 +1048,7 @@ export function VideoStudio() {
 
         try {
             if (v2vMode) {
-                const v2vParams = { model: selectedModel, video_url: uploadedVideoUrl, prompt, onRequestId };
+                const v2vParams = { model: selectedModel, video_url: uploadedVideoUrl, prompt, onRequestId, image_urls: refPicker.getSelectedUrls() };
                 if (getCurrentAspectRatios(selectedModel).length > 0) v2vParams.aspect_ratio = selectedAr;
                 if (getCurrentDurations(selectedModel).length > 0) v2vParams.duration = selectedDuration;
                 if (getCurrentResolutions(selectedModel).length > 0) v2vParams.resolution = selectedResolution;
@@ -1008,6 +1083,7 @@ export function VideoStudio() {
                 if (resolutions.length > 0) i2vParams.resolution = selectedResolution;
                 if (selectedQuality) i2vParams.quality = selectedQuality;
                 if (selectedMode) i2vParams.mode = selectedMode;
+                if (endFrameUrl && model?.lastFrame) i2vParams.last_frame_url = endFrameUrl;
 
                 const res = await kie.generateI2V(i2vParams);
                 console.log('[VideoStudio] I2V response:', res);
@@ -1052,7 +1128,13 @@ export function VideoStudio() {
             if (selectedQuality) params.quality = selectedQuality;
             if (selectedMode) params.mode = selectedMode;
 
-            const res = await kie.generateVideo(params);
+            const refs = videoTab === 'refs' ? refPicker.getSelectedUrls() : [];
+            if (refs.length && !model?.refs) {
+                throw new Error(`${selectedModelName} can't use reference images — pick another model`);
+            }
+            const res = refs.length && model?.refs
+                ? await kie.generateRefVideo({ ...params, image_urls: refs })
+                : await kie.generateVideo(params);
 
             console.log('[VideoStudio] Full response:', res);
 

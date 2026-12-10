@@ -959,3 +959,26 @@ for (const list of [t2iModels, i2iModels, t2vModels, i2vModels, v2vModels, lipsy
     if (!m.description) m.description = m.blurb || '';
   }
 }
+
+// ── Reference images and start/end frames (kie.ai limits per model) ─────────
+// refs: how many reference images a model takes and how they are sent.
+// lastFrame: the model also accepts an end frame (last_frame_url).
+const REF_SETTINGS = {
+  'bytedance/seedance-2-5': { refs: { max: 30, param: 'reference_image_urls', taskField: 'omni_reference_task_type' }, lastFrame: true },
+  'bytedance/seedance-2-5-flash': { refs: { max: 10, param: 'reference_image_urls', taskField: 'omni_reference_task_type' }, lastFrame: true },
+  'happywan/video': { refs: { max: 50, param: 'reference_image_urls', taskField: 'reference_task_type' }, lastFrame: true },
+  'happywan/video-prime': { refs: { max: 50, param: 'reference_image_urls', taskField: 'reference_task_type' }, lastFrame: true },
+  'kling-4.0/keyframe-to-video': { refs: { max: 10, param: 'image_urls', kieModel: 'kling-4.0/reference-to-video', kling: true }, lastFrame: true },
+  'kling-4.0/flash-keyframe-to-video': { refs: { max: 10, param: 'image_urls', kieModel: 'kling-4.0/flash-reference-to-video', kling: true }, lastFrame: false },
+};
+for (const m of [...t2vModels, ...i2vModels]) {
+  if (REF_SETTINGS[m.id]) Object.assign(m, REF_SETTINGS[m.id]);
+}
+// Models that take reference images (the "References" tab).
+export const refModels = t2vModels.filter(m => m.refs);
+// Reference images a video-to-video model can take alongside the video.
+for (const m of v2vModels) {
+  if (m.task === 'kling') { m.imageMax = 10; m.imageParam = 'image_urls'; }
+  else if (m.kieModel.startsWith('happywan')) { m.imageMax = 50; m.imageParam = 'reference_image_urls'; }
+  else { m.imageMax = m.kieModel.endsWith('flash') ? 10 : 30; m.imageParam = 'reference_image_urls'; }
+}

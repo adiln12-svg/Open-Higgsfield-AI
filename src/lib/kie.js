@@ -256,6 +256,7 @@ export class KieClient {
             if (params.image_url && settings.images?.param) {
                 input[settings.images.param] = settings.images.single ? params.image_url : [params.image_url];
             }
+            if (params.last_frame_url && settings.lastFrame) input.last_frame_url = params.last_frame_url;
             return input;
         }
         const input = {};
@@ -269,6 +270,7 @@ export class KieClient {
             if (settings.videoInput === 'seedance25') {
                 // Animate the uploaded image as the opening frame.
                 input.first_frame_url = imageUrl;
+                if (params.last_frame_url) input.last_frame_url = params.last_frame_url;
             } else if (settings.videoInput === 'first_frame') {
                 input.first_frame_url = imageUrl;
                 if (input.resolution) input.resolution = String(input.resolution).toUpperCase();
@@ -380,6 +382,41 @@ export class KieClient {
     }
 
     /**
+     * Kling only uses uploaded assets that the prompt mentions (@image_1, @video_1).
+     */
+    _klingPrompt(prompt, imageCount, hasVideo) {
+        const tags = [];
+        if (hasVideo && !prompt.includes('@video_1')) tags.push('@video_1');
+        for (let i = 1; i <= imageCount; i++) if (!prompt.includes(`@image_${i}`)) tags.push(`@image_${i}`);
+        return tags.length ? `Using ${tags.join(', ')} as reference: ${prompt}` : prompt;
+    }
+
+    /**
+     * Text plus any number of reference images (up to the model's limit).
+     */
+    async generateRefVideo(params) {
+        const m = getVideoModelById(params.model);
+        if (!m?.refs) throw new Error(`${m?.name || params.model} does not take reference images.`);
+        const images = (params.image_urls || []).slice(0, m.refs.max);
+        const prompt = (params.prompt || '').trim();
+        const input = {};
+        if (m.refs.kling) {
+            if (!prompt) throw new Error('Kling needs a description of the video you want.');
+            input.prompt = this._klingPrompt(prompt, images.length, false);
+        } else {
+            if (prompt) input.prompt = prompt;
+            input[m.refs.taskField] = 'reference';
+        }
+        input[m.refs.param] = images;
+        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+        if (params.resolution) input.resolution = params.resolution;
+        if (params.duration) input.duration = Number(params.duration);
+        const result = await this._submitTask(m.refs.kieModel || m.id, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
+        const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
+        return { ...result, url: videoUrl };
+    }
+
+    /**
      * Processes a video through a Video-to-Video model.
      */
     async processV2V(params) {
@@ -390,14 +427,15 @@ export class KieClient {
         const input = {};
         if (m.task === 'kling') {
             if (!prompt) throw new Error('Kling needs a description of the video you want.');
-            // Kling only uses the clip when the prompt mentions it as @video_1.
-            input.prompt = prompt.includes('@video_1') ? prompt : `Using @video_1 as reference: ${prompt}`;
             input.video_urls = [params.video_url];
         } else {
             if (prompt) input.prompt = prompt;
             input.reference_video_urls = [params.video_url];
             input[m.taskField || 'reference_task_type'] = m.task;
         }
+        const images = (params.image_urls || []).slice(0, m.imageMax || 0);
+        if (images.length) input[m.imageParam] = images;
+        if (m.task === 'kling') input.prompt = this._klingPrompt(prompt, images.length, true);
         if (params.resolution) input.resolution = params.resolution;
         if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
         if (params.duration && m.durations?.length) input.duration = Number(params.duration);

@@ -23,6 +23,7 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
     fileInput.type = 'file';
     fileInput.accept = 'image/*';
     fileInput.className = 'hidden';
+    fileInput.multiple = maxImages > 1;
 
     // ── Trigger button ────────────────────────────────────────────────────────
     const trigger = document.createElement('button');

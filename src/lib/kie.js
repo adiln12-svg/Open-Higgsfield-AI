@@ -1,5 +1,6 @@
 import { getModelById, getVideoModelById, getI2IModelById, getI2VModelById } from './models.js';
 import * as cf from './api.js';
+import { shrinkImage } from './shrinkImage.js';
 
 const KIE_BASE = 'https://api.kie.ai';
 
@@ -489,33 +490,42 @@ export class KieClient {
      * Uploads a file to KIE and returns the hosted URL.
      * Note: uploaded files expire after 24 hours.
      */
-    async uploadFile(file) {
+    /**
+     * Uploads a file to kie.ai and returns its URL. Photos are shrunk first so
+     * the upload is quick. onProgress(0..1) reports how much has been sent.
+     */
+    async uploadFile(file, { onProgress } = {}) {
         const bridge = cfPath();
         if (bridge) return bridge.uploadFile(file);
         const key = this.getKey();
         // kie.ai's file upload API lives on its own host (see docs.kie.ai/file-upload-api).
         const url = 'https://kieai.redpandaai.co/api/file-stream-upload';
 
+        const toSend = await shrinkImage(file);
+        if (toSend !== file) console.log(`[Kie] Shrunk ${file.name}: ${(file.size / 1e6).toFixed(1)} MB -> ${(toSend.size / 1e6).toFixed(1)} MB`);
+
         const formData = new FormData();
-        formData.append('file', file);
+        formData.append('file', toSend);
         formData.append('uploadPath', 'open-higgsfield');
-        formData.append('fileName', file.name);
+        formData.append('fileName', toSend.name);
 
-        console.log('[Kie] Uploading file:', file.name);
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${key}` },
-            body: formData
+        // XMLHttpRequest (not fetch) so the page can show upload progress.
+        const { status, text } = await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', url);
+            xhr.setRequestHeader('Authorization', `Bearer ${key}`);
+            xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+            xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+            xhr.onerror = () => reject(new Error('File upload failed: network error'));
+            xhr.ontimeout = () => reject(new Error('File upload failed: timed out'));
+            xhr.send(formData);
         });
 
-        if (!response.ok) {
-            const errText = await response.text();
-            throw new Error(`File upload failed: ${response.status} - ${errText.slice(0, 200)}`);
+        if (status < 200 || status >= 300) {
+            throw new Error(`File upload failed: ${status} - ${String(text).slice(0, 200)}`);
         }
-
-        const json = await response.json();
-        console.log('[Kie] Upload response:', json);
+        let json;
+        try { json = JSON.parse(text); } catch { throw new Error('File upload failed: unexpected reply'); }
 
         if (json.code && json.code !== 200) {
             throw new Error(`File upload failed: ${json.code} ${json.msg}`);

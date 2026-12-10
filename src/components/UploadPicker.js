@@ -39,7 +39,8 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
     // State: spinner
     const spinnerState = document.createElement('div');
     spinnerState.className = 'hidden items-center justify-center w-full h-full';
-    spinnerState.innerHTML = `<span class="animate-spin text-primary text-sm">◌</span>`;
+    spinnerState.innerHTML = `<span class="text-primary text-[10px] font-black" data-pct>0%</span>`;
+    const setPct = (f) => { const el = spinnerState.querySelector('[data-pct]'); if (el) el.textContent = `${Math.min(99, Math.round(f * 100))}%`; };
 
     // State: thumbnail (first selected image + optional count badge)
     const thumbnailState = document.createElement('div');
@@ -326,13 +327,14 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
         }
 
         showSpinner();
+        setPct(0);
 
         try {
             if (maxImages === 1) {
                 // Single mode: upload first file only, replace selection
                 const file = files[0];
                 const [uploadedUrl, thumbnail] = await Promise.all([
-                    kie.uploadFile(file),
+                    kie.uploadFile(file, { onProgress: setPct }),
                     generateThumbnail(file)
                 ]);
                 const entry = { id: Date.now().toString(), name: file.name, uploadedUrl, thumbnail, timestamp: new Date().toISOString() };
@@ -345,10 +347,12 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
                 const slots = maxImages - selectedEntries.length;
                 const toUpload = files.slice(0, Math.max(slots, 1));
 
-                // Upload all in parallel
-                const results = await Promise.all(toUpload.map(async (file) => {
+                // Upload all in parallel; the button shows overall progress
+                const done = toUpload.map(() => 0);
+                const results = await Promise.all(toUpload.map(async (file, i) => {
+                    const onProgress = (f) => { done[i] = f; setPct(done.reduce((a, b) => a + b, 0) / done.length); };
                     const [uploadedUrl, thumbnail] = await Promise.all([
-                        kie.uploadFile(file),
+                        kie.uploadFile(file, { onProgress }),
                         generateThumbnail(file)
                     ]);
                     return { id: Date.now().toString() + Math.random(), name: file.name, uploadedUrl, thumbnail, timestamp: new Date().toISOString() };

@@ -157,7 +157,8 @@ export function VideoStudio() {
 
     const videoSpinnerEl = document.createElement('div');
     videoSpinnerEl.className = 'hidden items-center justify-center w-full h-full';
-    videoSpinnerEl.innerHTML = `<span class="animate-spin text-primary text-sm">◌</span>`;
+    videoSpinnerEl.innerHTML = `<span class="text-primary text-[10px] font-black" data-pct>0%</span>`;
+    const setVideoPct = (f) => { const el = videoSpinnerEl.querySelector('[data-pct]'); if (el) el.textContent = `${Math.min(99, Math.round(f * 100))}%`; };
 
     const videoReadyEl = document.createElement('div');
     videoReadyEl.className = 'hidden items-center justify-center w-full h-full';
@@ -221,8 +222,9 @@ export function VideoStudio() {
         }
 
         showVideoSpinner();
+        setVideoPct(0);
         try {
-            const url = await kie.uploadFile(file);
+            const url = await kie.uploadFile(file, { onProgress: setVideoPct });
             uploadedVideoUrl = url;
             showVideoReady(file.name);
 

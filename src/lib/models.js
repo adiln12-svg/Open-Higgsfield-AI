@@ -712,7 +712,38 @@ t2vModels.splice(2, 0, ...newVideoModels);
 // take reference images via their `images` param).
 export const i2vModels = t2vModels.filter(m => m.images);
 // Video-to-video: no kie model accepts a source video yet.
-export const v2vModels = [];
+// Video-to-video: upload a video, then describe what to do with it.
+// Ids are unique to this list; kieModel is the name sent to kie.ai.
+const V2V_ASPECTS = ['adaptive', '16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
+const KLING_V2V_ASPECTS = ['auto', '16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
+const hw = (id, name, kieModel, task, extra = {}) => ({
+  id, name, kieModel, task, v2v: true, direct: true,
+  description: extra.description,
+  resolutions: ['480P', '720P', '1080P'], resolutionDefault: '720P',
+  aspects: task === 'reference' ? V2V_ASPECTS : ['adaptive'],
+  durations: task === 'edit' ? [] : [5, 10, 15, 20, 30],
+  ...extra,
+});
+export const v2vModels = [
+  hw('v2v/happywan-edit', 'HappyWan · Edit Video', 'happywan/video', 'edit',
+    { description: 'Change things in your video (keeps its length)' }),
+  hw('v2v/happywan-prime-edit', 'HappyWan Prime · Edit Video', 'happywan/video-prime', 'edit',
+    { description: 'Higher quality edit of your video' }),
+  hw('v2v/happywan-extend', 'HappyWan · Extend Video', 'happywan/video', 'extend',
+    { description: 'Continue your video for longer' }),
+  hw('v2v/happywan-reference', 'HappyWan · Video as Reference', 'happywan/video', 'reference',
+    { description: 'New video using yours as a reference' }),
+  { id: 'v2v/kling-4-reference', name: 'Kling 4.0 · Video as Reference', kieModel: 'kling-4.0/reference-to-video',
+    task: 'kling', v2v: true, direct: true, promptRequired: true,
+    description: 'New video using yours as a reference (clip 2–30s)',
+    resolutions: ['720p', '1080p', '4k'], resolutionDefault: '720p',
+    aspects: KLING_V2V_ASPECTS, durations: [5, 10, 15, 20, 30] },
+  { id: 'v2v/kling-4-flash-reference', name: 'Kling 4.0 Flash · Video as Reference', kieModel: 'kling-4.0/flash-reference-to-video',
+    task: 'kling', v2v: true, direct: true, promptRequired: true,
+    description: 'Faster, cheaper reference video (clip 2–30s)',
+    resolutions: ['720p'], resolutionDefault: '720p',
+    aspects: KLING_V2V_ASPECTS, durations: [5, 10, 15, 20] },
+];
 export const lipsyncModels = [
   {
     "id": "wan/2-2-a14b-speech-to-video-turbo",

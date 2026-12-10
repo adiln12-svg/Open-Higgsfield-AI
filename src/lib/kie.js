@@ -383,7 +383,27 @@ export class KieClient {
      * Processes a video through a Video-to-Video model.
      */
     async processV2V(params) {
-        throw new Error('Video-to-video models are not available on kie.ai yet.');
+        const m = getVideoModelById(params.model);
+        if (!m?.v2v) throw new Error(`Unknown video-to-video model: ${params.model}`);
+        if (!params.video_url) throw new Error('Please upload a video first.');
+        const prompt = (params.prompt || '').trim();
+        const input = {};
+        if (m.task === 'kling') {
+            if (!prompt) throw new Error('Kling needs a description of the video you want.');
+            // Kling only uses the clip when the prompt mentions it as @video_1.
+            input.prompt = prompt.includes('@video_1') ? prompt : `Using @video_1 as reference: ${prompt}`;
+            input.video_urls = [params.video_url];
+        } else {
+            if (prompt) input.prompt = prompt;
+            input.reference_video_urls = [params.video_url];
+            input.reference_task_type = m.task;
+        }
+        if (params.resolution) input.resolution = params.resolution;
+        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+        if (params.duration && m.durations?.length) input.duration = Number(params.duration);
+        const result = await this._submitTask(m.kieModel, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
+        const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
+        return { ...result, url: videoUrl };
     }
 
     /**

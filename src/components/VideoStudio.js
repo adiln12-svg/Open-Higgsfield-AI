@@ -223,13 +223,15 @@ export function VideoStudio() {
                 alert('Video-to-video is not available yet — no v2v models are in the registry.');
                 return;
             }
+            if (!v2vMode || !v2vModels.some(m => m.id === selectedModel)) {
+                selectedModel = v2vModels[0].id;
+                selectedModelName = v2vModels[0].name;
+            }
             v2vMode = true;
-            selectedModel = v2vModels[0].id;
-            selectedModelName = v2vModels[0].name;
             setLabel('v-model-btn-label', selectedModelName);
             updateControlsForModel(selectedModel);
-            textarea.placeholder = 'Video ready — click Generate to remove watermark';
-            textarea.disabled = true;
+            textarea.placeholder = 'Video ready — describe what to change (pick a video model above)';
+            textarea.disabled = false;
         } catch (err) {
             console.error('[VideoStudio] Video upload failed:', err);
             showVideoIcon();
@@ -348,18 +350,6 @@ export function VideoStudio() {
     const updateControlsForModel = (modelId) => {
         const model = getCurrentModels().find(m => m.id === modelId);
 
-        // In v2v mode, hide all parameter controls — no prompt/AR/duration/etc needed
-        if (v2vMode) {
-            arBtn.style.display = 'none';
-            durationBtn.style.display = 'none';
-            resolutionBtn.style.display = 'none';
-            qualityBtn.style.display = 'none';
-            modeBtn.style.display = 'none';
-            extendBanner.classList.add('hidden');
-            extendBanner.classList.remove('flex');
-            return;
-        }
-
         // Aspect ratio
         const availableArs = getCurrentAspectRatios(modelId);
         if (availableArs.length > 0) {
@@ -474,8 +464,8 @@ export function VideoStudio() {
                         selectedModelName = m.name;
                         setLabel('v-model-btn-label', selectedModelName);
                         updateControlsForModel(selectedModel);
-                        textarea.placeholder = 'Upload a video using the 🎥 button, then click Generate';
-                        textarea.disabled = true;
+                        textarea.placeholder = uploadedVideoUrl ? 'Describe what to change in your video' : 'Upload a video using the 🎥 button, then describe what you want';
+                        textarea.disabled = false;
                     } else {
                         // Leaving v2v mode if was in it
                         if (v2vMode) {
@@ -940,6 +930,10 @@ export function VideoStudio() {
                 alert('Please upload a video first.');
                 return;
             }
+            if (model?.promptRequired && !prompt) {
+                alert('Please describe the video you want.');
+                return;
+            }
         } else if (isExtendMode) {
             if (!lastGenerationId) {
                 alert('No Seedance 2.0 generation found to extend. Generate a video first.');
@@ -979,14 +973,18 @@ export function VideoStudio() {
 
         try {
             if (v2vMode) {
-                const res = await kie.processV2V({ model: selectedModel, video_url: uploadedVideoUrl, onRequestId });
+                const v2vParams = { model: selectedModel, video_url: uploadedVideoUrl, prompt, onRequestId };
+                if (getCurrentAspectRatios(selectedModel).length > 0) v2vParams.aspect_ratio = selectedAr;
+                if (getCurrentDurations(selectedModel).length > 0) v2vParams.duration = selectedDuration;
+                if (getCurrentResolutions(selectedModel).length > 0) v2vParams.resolution = selectedResolution;
+                const res = await kie.processV2V(v2vParams);
                 console.log('[VideoStudio] V2V response:', res);
                 if (res && res.url) {
                     if (capturedRequestId) removePendingJob(capturedRequestId);
                     const genId = res.id || capturedRequestId || Date.now().toString();
                     lastGenerationId = null;
                     lastGenerationModel = null;
-                    addToHistory({ id: genId, url: res.url, prompt: '', model: selectedModel, timestamp: new Date().toISOString() });
+                    addToHistory({ id: genId, url: res.url, prompt, model: selectedModel, timestamp: new Date().toISOString() });
                     showVideoInCanvas(res.url, selectedModel);
                 } else {
                     throw new Error('No video URL returned by API');

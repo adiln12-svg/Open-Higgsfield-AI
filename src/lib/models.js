@@ -960,6 +960,23 @@ for (const list of [t2iModels, i2iModels, t2vModels, i2vModels, v2vModels, lipsy
   }
 }
 
+// ── Only the models chosen for this site (older ones were wired to the wrong
+// kie.ai models, or no longer exist there) ─────────────────────────────────
+const KEEP_IMAGE = new Set([
+  'gpt-image-2-6/flare-text-to-image', 'gpt-image-2-6/sunburst-text-to-image', 'gpt-image-2-6/economy-text-to-image',
+  'gpt-image-2-6/flare-image-to-image', 'gpt-image-2-6/sunburst-image-to-image', 'gpt-image-2-6/economy-image-to-image',
+  'seedream/5-5-text-to-image', 'seedream/5-5-image-to-image', 'nano-banana-3', 'kling-4-0/image',
+]);
+const KEEP_VIDEO = new Set([
+  'bytedance/seedance-2-5', 'bytedance/seedance-2-5-flash', 'happywan/video', 'happywan/video-prime',
+  'kling-4.0/keyframe-to-video', 'kling-4.0/flash-keyframe-to-video',
+]);
+const keepOnly = (list, keep) => { const k = list.filter(m => keep.has(m.id)); list.splice(0, list.length, ...k); };
+keepOnly(t2iModels, KEEP_IMAGE);
+keepOnly(i2iModels, KEEP_IMAGE);
+keepOnly(t2vModels, KEEP_VIDEO);
+keepOnly(i2vModels, KEEP_VIDEO);
+
 // ── Reference images and start/end frames (kie.ai limits per model) ─────────
 // refs: how many reference images a model takes and how they are sent.
 // lastFrame: the model also accepts an end frame (last_frame_url).

@@ -1,4 +1,5 @@
 import { kie } from '../lib/kie.js';
+import { createCostLine, estimateImage, creditsUsed, refreshBalance } from '../lib/credits.js';
 import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
 import {
     t2iModels, getAspectRatiosForModel, getResolutionsForModel, getQualityFieldForModel,
@@ -226,6 +227,14 @@ export function ImageStudio() {
     bottomRow.appendChild(controlsLeft);
     bottomRow.appendChild(generateBtn);
     bar.appendChild(bottomRow);
+
+    // Cost of this generation (updates as settings change), balance, last real cost
+    const costLine = createCostLine(() => estimateImage({
+        kieModel: selectedModel,
+        size: getLabel('quality-btn-label'),
+        inputCount: imageMode ? uploadedImageUrls.length : 0,
+    }));
+    bar.appendChild(costLine.el);
     promptWrapper.appendChild(bar);
     container.appendChild(promptWrapper);
 
@@ -883,6 +892,7 @@ export function ImageStudio() {
 
     canvas.appendChild(imageContainer);
     canvas.appendChild(canvasControls);
+    canvas.appendChild(costLine.badge);
     container.appendChild(canvas);
 
     // --- Helper: Show image in canvas ---
@@ -1132,6 +1142,7 @@ export function ImageStudio() {
                     timestamp: new Date().toISOString()
                 });
                 showImageInCanvas(res.url);
+                costLine.setUsed(creditsUsed(res));
             } else {
                 console.error('[ImageStudio] No image URL in response:', res);
                 throw new Error('No image URL returned by API');
@@ -1143,6 +1154,7 @@ export function ImageStudio() {
             // Restore hero so the page doesn't look broken after a failed generation
             hero.classList.remove('opacity-0', 'scale-95', '-translate-y-10', 'pointer-events-none');
             generateBtn.innerHTML = `Error — see message`;
+            refreshBalance();
             // Show the whole message (the button only has room for a few words).
             setTimeout(() => alert(e.message), 50);
             setTimeout(() => {

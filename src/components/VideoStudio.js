@@ -5,6 +5,7 @@ import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
+import { createCostLine, estimateVideo, videoSeconds, creditsUsed, refreshBalance } from '../lib/credits.js';
 
 export function VideoStudio() {
     const container = document.createElement('div');
@@ -40,6 +41,7 @@ export function VideoStudio() {
     let videoTab = 'refs';
     let refImageUrls = [];
     let endFrameUrl = null;
+    let uploadedVideoSeconds = null; // length of the uploaded reference video
 
     const getCurrentModels = () => videoTab === 'frames' ? i2vModels
         : v2vMode ? v2vModels
@@ -223,6 +225,7 @@ export function VideoStudio() {
 
         showVideoSpinner();
         setVideoPct(0);
+        uploadedVideoSeconds = await videoSeconds(file);
         try {
             const url = await kie.uploadFile(file, { onProgress: setVideoPct });
             uploadedVideoUrl = url;
@@ -415,6 +418,20 @@ export function VideoStudio() {
     bottomRow.appendChild(controlsLeft);
     bottomRow.appendChild(generateBtn);
     bar.appendChild(bottomRow);
+
+    // Cost of this generation (updates as settings change), balance, last real cost
+    const costLine = createCostLine(() => {
+        const m = getCurrentModel();
+        if (!m) return null;
+        const res = getCurrentResolutions(selectedModel).length ? selectedResolution : m.resolutionDefault;
+        if (v2vMode) {
+            if (!uploadedVideoUrl) return { unknown: 'Cost: upload your video to see it (it depends on the video\'s length)' };
+            if (!uploadedVideoSeconds) return { unknown: "Cost: couldn't read your video's length, so it shows after it finishes" };
+            return estimateVideo({ kieModel: m.kieModel, resolution: res, outSeconds: selectedDuration, inSeconds: uploadedVideoSeconds, task: m.task });
+        }
+        return estimateVideo({ kieModel: m.id, resolution: res, outSeconds: getCurrentDurations(selectedModel).length ? selectedDuration : null });
+    });
+    bar.appendChild(costLine.el);
     promptWrapper.appendChild(bar);
     container.appendChild(promptWrapper);
 
@@ -808,6 +825,7 @@ export function VideoStudio() {
 
     canvas.appendChild(videoContainer);
     canvas.appendChild(canvasControls);
+    canvas.appendChild(costLine.badge);
     container.appendChild(canvas);
 
     // --- Helper: Show video in canvas ---
@@ -1063,6 +1081,7 @@ export function VideoStudio() {
                     lastGenerationModel = null;
                     addToHistory({ id: genId, url: res.url, prompt, model: selectedModel, timestamp: new Date().toISOString() });
                     showVideoInCanvas(res.url, selectedModel);
+                    costLine.setUsed(creditsUsed(res));
                 } else {
                     throw new Error('No video URL returned by API');
                 }
@@ -1102,6 +1121,7 @@ export function VideoStudio() {
                     }
                     addToHistory({ id: genId, url: res.url, prompt, model: selectedModel, aspect_ratio: selectedAr, duration: selectedDuration, timestamp: new Date().toISOString() });
                     showVideoInCanvas(res.url, selectedModel);
+                    costLine.setUsed(creditsUsed(res));
                 } else {
                     throw new Error('No video URL returned by API');
                 }
@@ -1162,6 +1182,7 @@ export function VideoStudio() {
                     timestamp: new Date().toISOString()
                 });
                 showVideoInCanvas(res.url, selectedModel);
+                    costLine.setUsed(creditsUsed(res));
             } else {
                 console.error('[VideoStudio] No video URL in response:', res);
                 throw new Error('No video URL returned by API');
@@ -1173,6 +1194,7 @@ export function VideoStudio() {
             // Restore hero so the page doesn't look broken after a failed generation
             hero.classList.remove('opacity-0', 'scale-95', '-translate-y-10', 'pointer-events-none');
             generateBtn.innerHTML = `Error — see message`;
+            refreshBalance();
             // Show the whole message (the button only has room for a few words).
             setTimeout(() => alert(e.message), 50);
             setTimeout(() => {

@@ -724,7 +724,28 @@ const hw = (id, name, kieModel, task, extra = {}) => ({
   durations: task === 'edit' ? [] : [5, 10, 15, 20, 30],
   ...extra,
 });
+const sd = (id, name, kieModel, task, flash, description) => ({
+  id, name, kieModel, task, description, v2v: true, direct: true,
+  taskField: 'omni_reference_task_type',
+  // An edit keeps the uploaded video's length: kie needs duration -1 for it.
+  fixedInput: task === 'edit' ? { duration: -1 } : undefined,
+  resolutions: flash ? ['480p', '720p'] : ['480p', '720p', '1080p', '4k'], resolutionDefault: '720p',
+  aspects: task === 'reference' ? V2V_ASPECTS : ['adaptive'],
+  durations: task === 'edit' ? [] : [5, 8, 10, 12, 15, 20, 25, 30],
+});
 export const v2vModels = [
+  sd('v2v/seedance-2-5-edit', 'Seedance 2.5 · Edit Video', 'bytedance/seedance-2-5', 'edit', false,
+    'Change things in your video (clip 4–30s, keeps its length)'),
+  sd('v2v/seedance-2-5-extend', 'Seedance 2.5 · Extend Video', 'bytedance/seedance-2-5', 'extend', false,
+    'Continue your video for longer'),
+  sd('v2v/seedance-2-5-reference', 'Seedance 2.5 · Video as Reference', 'bytedance/seedance-2-5', 'reference', false,
+    'New video using yours as a reference'),
+  sd('v2v/seedance-2-5-flash-edit', 'Seedance 2.5 Flash · Edit Video', 'bytedance/seedance-2-5-flash', 'edit', true,
+    'Faster, cheaper edit (up to 720p)'),
+  sd('v2v/seedance-2-5-flash-extend', 'Seedance 2.5 Flash · Extend Video', 'bytedance/seedance-2-5-flash', 'extend', true,
+    'Faster, cheaper extend (up to 720p)'),
+  sd('v2v/seedance-2-5-flash-reference', 'Seedance 2.5 Flash · Video as Reference', 'bytedance/seedance-2-5-flash', 'reference', true,
+    'Faster, cheaper reference video (up to 720p)'),
   hw('v2v/happywan-edit', 'HappyWan · Edit Video', 'happywan/video', 'edit',
     { description: 'Change things in your video (keeps its length)' }),
   hw('v2v/happywan-prime-edit', 'HappyWan Prime · Edit Video', 'happywan/video-prime', 'edit',

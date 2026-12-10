@@ -396,11 +396,12 @@ export class KieClient {
         } else {
             if (prompt) input.prompt = prompt;
             input.reference_video_urls = [params.video_url];
-            input.reference_task_type = m.task;
+            input[m.taskField || 'reference_task_type'] = m.task;
         }
         if (params.resolution) input.resolution = params.resolution;
         if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
         if (params.duration && m.durations?.length) input.duration = Number(params.duration);
+        if (m.fixedInput) Object.assign(input, m.fixedInput);
         const result = await this._submitTask(m.kieModel, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
         const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
         return { ...result, url: videoUrl };

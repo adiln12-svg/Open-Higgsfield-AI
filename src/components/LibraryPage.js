@@ -1,4 +1,4 @@
-// MATAI Library - every generated asset from the content-factory backend.
+// Vantage Library - every generated asset from the content-factory backend.
 // All media types in one place (images, videos, talking avatars), sorted with
 // the newest first. Requires a backend session; prompts sign-in otherwise.
 import { cfBackendEnabled, listLibrary, deleteLibraryItem } from '../lib/api.js';
@@ -61,7 +61,7 @@ function mediaBody(item) {
 
 function fileNameFor(item) {
     const ext = groupOf(item) === 'videos' ? 'mp4' : 'png';
-    const base = String(item.model || 'matai-result').replace(/\W+/g, '-').replace(/^-+|-+$/g, '') || 'matai-result';
+    const base = String(item.model || 'vantage-result').replace(/\W+/g, '-').replace(/^-+|-+$/g, '') || 'vantage-result';
     return `${base}-${String(item.id || '').slice(-6)}.${ext}`;
 }
 

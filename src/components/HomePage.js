@@ -55,11 +55,11 @@ export function HomePage() {
             <span class="mono-tag">[ AI image &amp; video studio ]</span>
         </div>
         <div class="home-hero-main">
-            <h1 class="home-wordmark" aria-label="matai">mat<span>ai</span><sup class="home-mark serif-i">ai</sup></h1>
+            <h1 class="home-wordmark" aria-label="Vantage">vantage<sup class="home-mark serif-i">v</sup></h1>
         </div>
         <div class="home-hero-bottom">
             <p class="home-statement">
-                <span class="dim">matai</span> { turns one prompt into } <span class="dim">images, films and voices that feel real</span>
+                <span class="dim">vantage</span> { turns one prompt into } <span class="dim">images, films and voices that feel real</span>
             </p>
             <div class="home-ctas">
                 <button type="button" class="cta-generate" data-go="image">Start creating<span class="cta-arrow">↗</span></button>
@@ -122,7 +122,7 @@ export function HomePage() {
                 <span class="home-row-desc">${desc}</span>
                 <span class="home-row-arrow" aria-hidden="true">↗</span>
             </button>`).join('')}
-        <footer class="home-foot"><span class="wordmark">mat<span class="serif-i">ai</span></span><span class="mono-tag">powered by kie.ai</span></footer>
+        <footer class="home-foot"><span class="wordmark">vant<span class="serif-i">age</span></span><span class="mono-tag">powered by kie.ai</span></footer>
     `;
     page.appendChild(rows);
 

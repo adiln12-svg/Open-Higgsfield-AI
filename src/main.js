@@ -84,7 +84,7 @@ function showSignInGate() {
   const screen = document.createElement('div');
   screen.className = 'flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center';
   screen.innerHTML = `
-    <h1 class="text-3xl md:text-5xl font-black text-white tracking-widest uppercase">MATAI</h1>
+    <h1 class="text-3xl md:text-5xl font-black text-white tracking-widest uppercase">Vantage</h1>
     <p class="text-secondary text-sm font-medium tracking-wide opacity-60">AI Image &amp; Video Studio — enter your kie.ai key to continue.</p>
   `;
   app.appendChild(screen);

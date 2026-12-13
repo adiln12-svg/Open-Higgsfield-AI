@@ -154,21 +154,21 @@ form.addEventListener('submit', async (e) => {
 function page(status, message, { form = true } = {}) {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>Locked</title>
+<meta name="robots" content="noindex, nofollow"><title>Vantage — Locked</title>
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#050505;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-  form,div.box{width:min(360px,90vw);background:#111;border:1px solid #222;border-radius:20px;padding:32px;box-sizing:border-box}
-  h1{font-size:18px;letter-spacing:.15em;text-transform:uppercase;margin:0 0 20px;text-align:center}
-  input{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:12px;border:1px solid #333;background:#000;color:#fff;font-size:15px}
-  button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#ff2d2d;color:#000;font-weight:800;font-size:15px;cursor:pointer}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(900px 500px at 50% -10%,rgba(255,90,31,.14),transparent 60%),#060606;color:#f4f1ec;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+  form,div.box{width:min(360px,90vw);background:linear-gradient(180deg,#181818,#0c0c0c);border:1px solid rgba(255,255,255,.1);border-radius:28px;padding:36px;box-sizing:border-box}
+  h1{font-size:34px;font-weight:400;letter-spacing:-.04em;margin:0 0 4px;text-align:center}h1 i{font-family:Georgia,serif;color:rgba(244,241,236,.55)}.sub{color:rgba(244,241,236,.45);font-size:13px;text-align:center;margin:0 0 22px}
+  input{width:100%;box-sizing:border-box;padding:14px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:#000;color:#fff;font-size:15px}
+  button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:999px;background:#f4f1ec;color:#0b0b0b;font-weight:600;font-size:15px;cursor:pointer}
   p{color:#f88;font-size:13px;text-align:center;margin:14px 0 0}
 </style></head><body>
 ${form ? `<form id="unlock" method="POST" action="${UNLOCK_PATH}">
-  <h1>Locked</h1>
+  <h1>vant<i>age</i></h1><p class="sub">This studio is private</p>
   <input type="password" name="password" autocomplete="current-password" placeholder="Password" autofocus required>
   <button type="submit">Unlock</button>
   <p id="msg">${message || ''}</p>
-</form><script>${UNLOCK_SCRIPT}</script>` : `<div class="box"><h1>Locked</h1><p>${message}</p></div>`}
+</form><script>${UNLOCK_SCRIPT}</script>` : `<div class="box"><h1>vant<i>age</i></h1><p>${message}</p></div>`}
 </body></html>`;
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS } });
 }

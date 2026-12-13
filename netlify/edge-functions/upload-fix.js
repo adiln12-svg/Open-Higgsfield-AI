@@ -7,8 +7,8 @@ export default async (request, context) => {
   let html = await response.text()
 
   html = html
-    .replace(/<title>Content Factory<\/title>/i, '<title>MATAI</title>')
-    .replace(/<h1>Content Factory<\/h1>/i, '<h1>MATAI</h1>')
+    .replace(/<title>Content Factory<\/title>/i, '<title>Vantage</title>')
+    .replace(/<h1>Content Factory<\/h1>/i, '<h1>Vantage</h1>')
     .replace(/<input\s+type="file"/g, '<input type="file" onclick="event.stopPropagation()"')
 
   const style = `
@@ -71,7 +71,7 @@ export default async (request, context) => {
   const loginWall = `
 <div id="mataiLoginWall" role="dialog" aria-modal="true" aria-labelledby="mataiLoginTitle">
   <div class="matai-login-card">
-    <h1 id="mataiLoginTitle">MATAI</h1>
+    <h1 id="mataiLoginTitle">Vantage</h1>
     <p>Sign in with your Airtable account.</p>
     <form id="mataiLoginForm">
       <div class="matai-field"><label for="mataiLoginName">First name</label><input id="mataiLoginName" name="name" type="text" autocomplete="given-name" required></div>
@@ -206,7 +206,7 @@ export default async (request, context) => {
     try {
       var response = await fetch('/api/session', { cache:'no-store', credentials:'same-origin' });
       if (response.ok) { loadApp(); return true; }
-    } catch (error) { console.error('[MATAI session]', error); }
+    } catch (error) { console.error('[Vantage session]', error); }
     await loadCaptcha();
     setTimeout(function(){nameInput.focus()},0);
     return false;

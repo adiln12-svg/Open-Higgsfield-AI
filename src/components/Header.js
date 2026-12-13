@@ -15,11 +15,11 @@ export function Header(navigate, startPage = 'library') {
     const bar = document.createElement('div');
     bar.className = 'w-full flex items-center justify-between gap-4 px-4 md:px-8 h-16 md:h-[72px]';
 
-    // Wordmark: "mat" in the sans, "ai" in the italic serif
+    // Wordmark: "vant" in the sans, "age" in the italic serif
     const logo = document.createElement('button');
     logo.type = 'button';
     logo.className = 'wordmark shrink-0 text-[22px] md:text-2xl text-white leading-none';
-    logo.innerHTML = `mat<span class="serif-i text-white/60">ai</span>`;
+    logo.innerHTML = `vant<span class="serif-i text-white/60">age</span>`;
     logo.title = 'Home';
 
     const makeMenu = (extraClass) => {

@@ -62,7 +62,7 @@ export default async (request, context) => {
         }
       }
     } catch (error) {
-      console.error('[MATAI version guard]', error);
+      console.error('[Vantage version guard]', error);
     }
     return originalAppendChild.call(this, node);
   };

@@ -11,14 +11,14 @@ function isPrivateHost(hostname) {
 }
 
 function safeName(value, contentType) {
-  let name = String(value || 'matai-result').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 120)
+  let name = String(value || 'vantage-result').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 120)
   if (!name.includes('.')) {
     if (String(contentType).includes('video')) name += '.mp4'
     else if (String(contentType).includes('jpeg')) name += '.jpg'
     else if (String(contentType).includes('webp')) name += '.webp'
     else name += '.png'
   }
-  return name || 'matai-result'
+  return name || 'vantage-result'
 }
 
 export default async (request) => {
@@ -48,7 +48,7 @@ export default async (request) => {
   try {
     upstream = await fetch(source.toString(), {
       redirect: 'follow',
-      headers: { 'User-Agent': 'MATAI-Media-Download/1.0' },
+      headers: { 'User-Agent': 'Vantage-Media-Download/1.0' },
     })
   } catch (error) {
     return new Response(`Could not fetch media: ${error.message}`, { status: 502 })

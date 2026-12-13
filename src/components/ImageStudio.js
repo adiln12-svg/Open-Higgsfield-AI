@@ -1,4 +1,5 @@
 import { kie } from '../lib/kie.js';
+import { createRefChips, translateRefLabels, checkRefLabels } from '../lib/refLabels.js';
 import { createCostLine, estimateImage, creditsUsed, refreshBalance } from '../lib/credits.js';
 import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
 import {
@@ -161,6 +162,12 @@ export function ImageStudio() {
 
     topRow.appendChild(textarea);
     bar.appendChild(topRow);
+
+    // Labels for uploaded images, in the order they were added
+    const refChips = createRefChips(() => imageMode
+        ? picker.getSelectedEntries().map((e, i) => ({ label: `@image${i + 1}`, thumb: e.thumbnail, kind: 'image' }))
+        : [], textarea);
+    bar.appendChild(refChips.el);
 
     // Bottom Row: Controls
     const bottomRow = document.createElement('div');
@@ -1068,7 +1075,13 @@ export function ImageStudio() {
     // 5. GENERATION LOGIC
     // ==========================================
     generateBtn.onclick = async () => {
-        const prompt = textarea.value.trim();
+        const typed = textarea.value.trim();
+        // Use exactly the images shown in the picker (and their labels), even if "Done" wasn't clicked
+        if (imageMode) { const current = picker.getSelectedUrls(); if (current.length) uploadedImageUrls = current; }
+        // @image1 labels: check they exist, then reword for this model
+        const labelProblem = checkRefLabels(typed, imageMode ? uploadedImageUrls.length : 0, 0);
+        if (labelProblem) { alert(labelProblem); return; }
+        const prompt = translateRefLabels(typed, selectedModel);
         if (imageMode) {
             if (uploadedImageUrls.length === 0) {
                 alert('Please upload a reference image first.');

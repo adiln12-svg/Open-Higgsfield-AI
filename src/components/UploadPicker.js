@@ -407,5 +407,8 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
         fireOnSelect();
     };
 
-    return { trigger, panel, reset, setMaxImages, getSelectedUrls, setImage };
+    // Selected images in the order they were added: [{ url, thumbnail }]
+    const getSelectedEntries = () => selectedEntries.map(e => ({ ...e }));
+
+    return { trigger, panel, reset, setMaxImages, getSelectedUrls, getSelectedEntries, setImage };
 }

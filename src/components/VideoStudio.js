@@ -5,6 +5,7 @@ import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
+import { createRefChips, translateRefLabels, checkRefLabels } from '../lib/refLabels.js';
 import { createCostLine, estimateVideo, videoSeconds, creditsUsed, refreshBalance } from '../lib/credits.js';
 
 export function VideoStudio() {
@@ -42,6 +43,7 @@ export function VideoStudio() {
     let refImageUrls = [];
     let endFrameUrl = null;
     let uploadedVideoSeconds = null; // length of the uploaded reference video
+    let uploadedVideoName = '';
 
     const getCurrentModels = () => videoTab === 'frames' ? i2vModels
         : v2vMode ? v2vModels
@@ -226,6 +228,7 @@ export function VideoStudio() {
         showVideoSpinner();
         setVideoPct(0);
         uploadedVideoSeconds = await videoSeconds(file);
+        uploadedVideoName = file.name;
         try {
             const url = await kie.uploadFile(file, { onProgress: setVideoPct });
             uploadedVideoUrl = url;
@@ -280,6 +283,15 @@ export function VideoStudio() {
     framesNote.textContent = "A reference video can't be added here: Kie.ai doesn't allow it together with start/end frames.";
     tabsRow.appendChild(framesNote);
     bar.insertBefore(tabsRow, topRow);
+
+    // Labels for the references, in the order they were added
+    const refChips = createRefChips(() => {
+        if (videoTab !== 'refs') return [];
+        const items = refPicker.getSelectedEntries().map((e, i) => ({ label: `@image${i + 1}`, thumb: e.thumbnail, kind: 'image' }));
+        if (v2vMode && uploadedVideoUrl) items.push({ label: '@video1', kind: 'video', name: uploadedVideoName });
+        return items;
+    }, textarea);
+    topRow.insertAdjacentElement('afterend', refChips.el);
 
     const paintTabs = () => {
         const on = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-black';
@@ -1016,8 +1028,14 @@ export function VideoStudio() {
     // 5. GENERATION LOGIC
     // ==========================================
     generateBtn.onclick = async () => {
-        const prompt = textarea.value.trim();
+        const typed = textarea.value.trim();
         const model = getCurrentModel();
+        // @image1 / @video1 labels: check they exist, then reword for this model
+        const refImageCount = videoTab === 'refs' ? refPicker.getSelectedUrls().length : 0;
+        const refVideoCount = videoTab === 'refs' && v2vMode && uploadedVideoUrl ? 1 : 0;
+        const labelProblem = checkRefLabels(typed, refImageCount, refVideoCount);
+        if (labelProblem) { alert(labelProblem); return; }
+        const prompt = translateRefLabels(typed, v2vMode ? model?.kieModel : (model?.refs?.kieModel || model?.id));
         const isExtendMode = model?.requiresRequestId;
 
         if (v2vMode) {

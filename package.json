@@ -60,6 +60,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
     "axios": "^1.7.0",
     "next": "^15.0.0",

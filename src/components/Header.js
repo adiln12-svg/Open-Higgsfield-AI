@@ -8,9 +8,9 @@ export function Header(navigate, startPage = 'library') {
     const header = document.createElement('header');
     header.className = 'site-header w-full z-50 sticky top-0';
 
-    const items = ['Library', 'Image', 'Video', 'Lip Sync', 'Cinema Studio'];
-    const pageForItem = { 'Library': 'library', 'Image': 'image', 'Video': 'video', 'Lip Sync': 'lipsync', 'Cinema Studio': 'cinema' };
-    const startItem = Object.keys(pageForItem).find(k => pageForItem[k] === startPage) || 'Library';
+    const items = ['Home', 'Image', 'Video', 'Lip Sync', 'Cinema Studio', 'Library'];
+    const pageForItem = { 'Home': 'home', 'Library': 'library', 'Image': 'image', 'Video': 'video', 'Lip Sync': 'lipsync', 'Cinema Studio': 'cinema' };
+    const startItem = Object.keys(pageForItem).find(k => pageForItem[k] === startPage) || 'Home';
 
     const bar = document.createElement('div');
     bar.className = 'w-full flex items-center justify-between gap-4 px-4 md:px-8 h-16 md:h-[72px]';
@@ -20,7 +20,7 @@ export function Header(navigate, startPage = 'library') {
     logo.type = 'button';
     logo.className = 'wordmark shrink-0 text-[22px] md:text-2xl text-white leading-none';
     logo.innerHTML = `mat<span class="serif-i text-white/60">ai</span>`;
-    logo.title = 'Library';
+    logo.title = 'Home';
 
     const makeMenu = (extraClass) => {
         const nav = document.createElement('nav');
@@ -46,7 +46,12 @@ export function Header(navigate, startPage = 'library') {
         }
         mobile.links[name]?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
     }
-    logo.onclick = () => { activate('Library'); navigate('library'); };
+    logo.onclick = () => { activate('Home'); navigate('home'); };
+    // Pages can also navigate (e.g. the Home page's buttons); keep the menu in step.
+    window.addEventListener('navigate', (e) => {
+        const name = Object.keys(pageForItem).find(k => pageForItem[k] === e.detail?.page);
+        if (name) activate(name);
+    });
 
     const right = document.createElement('div');
     right.className = 'flex items-center gap-2 shrink-0';

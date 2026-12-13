@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter-tight';
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/geist-mono/400.css';
 import './style.css';
 import { Header } from './components/Header.js';
 import { ImageStudio } from './components/ImageStudio.js';
@@ -21,7 +22,11 @@ function navigate(page) {
   if (!contentArea) return;
   contentArea.innerHTML = '';
 
-  if (page === 'image') {
+  if (page === 'home') {
+    import('./components/HomePage.js').then(({ HomePage }) => {
+      contentArea.appendChild(HomePage());
+    });
+  } else if (page === 'image') {
     contentArea.appendChild(ImageStudio());
   } else if (page === 'video') {
     import('./components/VideoStudio.js').then(({ VideoStudio }) => {
@@ -87,7 +92,7 @@ function showSignInGate() {
   // AuthModal asks for a kie.ai API key (stored in this browser only) and
   // offers the content-factory sign-in as an alternative. Generation then
   // goes straight from the browser to kie.ai, so no backend is needed.
-  AuthModal(() => bootApp(localStorage.getItem('cf_backend') ? 'library' : 'image'));
+  AuthModal(() => bootApp('home'));
   // If the visitor switches to the sign-in form, it has nothing to cancel
   // back to behind the gate.
   new MutationObserver(() => document.querySelector('#cf-cancel-btn')?.remove())
@@ -116,7 +121,6 @@ function bootApp(startPage = 'library') {
 // signed in, otherwise show nothing but the sign-in screen.
 showCheckingScreen();
 hasValidSession().then((ok) => {
-  if (ok) bootApp('library');
-  else if (hasKieKey()) bootApp('image');
+  if (ok || hasKieKey()) bootApp('home');
   else showSignInGate();
 });

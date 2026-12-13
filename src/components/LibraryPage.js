@@ -50,7 +50,7 @@ function mediaBody(item) {
     }
     if (item.state === 'failed' || item.status === 'Failed') {
         return `<div class="w-full h-full flex flex-col items-center justify-center gap-2 bg-white/5">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ff2d2d" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ff5a1f" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6M9 9l6 6"/></svg>
             <span class="text-[9px] font-bold uppercase tracking-widest text-secondary">Failed</span>
         </div>`;
     }
@@ -118,7 +118,7 @@ function openPreview(item) {
                 <p class="text-sm font-bold text-white truncate">${item.model || 'unknown model'}</p>
                 <p class="text-[11px] text-secondary truncate">${kindLabel(item)} · ${timeAgo(item.createdAt)}${item.credits ? ` · ${item.credits} cr` : ''}${item.resolution ? ` · ${item.resolution}` : ''}</p>
             </div>
-            <button data-close class="shrink-0 w-10 h-10 rounded-full bg-white/10 hover:bg-[#ff2d2d] text-white flex items-center justify-center transition-colors" title="Close">
+            <button data-close class="shrink-0 w-10 h-10 rounded-full bg-white/10 hover:bg-[#ff5a1f] text-white flex items-center justify-center transition-colors" title="Close">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
         </div>
@@ -152,7 +152,7 @@ function card(item, onDelete) {
     const ready = Boolean(item.url);
 
     const card = document.createElement('div');
-    card.className = 'group relative rounded-2xl overflow-hidden bg-card-bg border border-white/10 hover:border-primary/50 transition-all duration-300 hover:shadow-glow cursor-pointer hover:scale-[1.02] active:scale-[0.98]';
+    card.className = 'group relative rounded-[22px] overflow-hidden bg-card-bg border border-white/10 hover:border-white/25 transition-all duration-300 cursor-pointer';
     card.innerHTML = `
         <div class="aspect-square w-full overflow-hidden bg-black/40">
             ${mediaBody(item)}
@@ -173,7 +173,7 @@ function card(item, onDelete) {
     `;
     // Red X in the top corner deletes the item from the library.
     const deleteBtn = document.createElement('button');
-    deleteBtn.className = 'absolute top-3 right-3 z-10 w-7 h-7 rounded-full bg-[#ff2d2d] text-white flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-transform';
+    deleteBtn.className = 'absolute top-3 right-3 z-10 w-7 h-7 rounded-full bg-[#ff5a1f] text-white flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-transform';
     deleteBtn.title = 'Delete from library';
     deleteBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M18 6 6 18M6 6l12 12"/></svg>';
     deleteBtn.onclick = async (e) => {
@@ -203,14 +203,14 @@ function card(item, onDelete) {
 
 export function LibraryPage() {
     const page = document.createElement('div');
-    page.className = 'flex-1 w-full h-full overflow-y-auto px-4 md:px-10 py-8';
+    page.className = 'flex-1 w-full h-full overflow-y-auto px-4 md:px-10 py-10 md:py-14';
 
     const headerRow = document.createElement('div');
     headerRow.className = 'flex items-end justify-between mb-6 flex-wrap gap-4';
     headerRow.innerHTML = `
         <div>
-            <h1 class="text-3xl font-black tracking-tight text-white mb-1">Library</h1>
-            <p class="text-xs text-secondary">All media types, newest first.</p>
+            <h1 class="display text-white mb-2" style="font-size:clamp(40px,5vw,64px)">Your <span class="serif-i">library</span></h1>
+            <p class="lede text-sm">Everything you've made, newest first.</p>
         </div>
         <div id="lib-count" class="text-[10px] font-bold uppercase tracking-widest text-muted"></div>
     `;
@@ -252,10 +252,10 @@ export function LibraryPage() {
         note.className = 'mx-auto max-w-md text-center mt-16 flex flex-col items-center gap-4';
         note.innerHTML = `
             <div class="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center border border-primary/20 shadow-glow mb-2">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff2d2d" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/></svg>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff5a1f" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/></svg>
             </div>
             <p class="text-sm text-secondary leading-relaxed">Sign in to your content-factory account to browse the shared library.</p>
-            <button id="lib-signin-btn" class="px-6 py-3 rounded-xl bg-primary text-black text-[11px] font-black uppercase tracking-widest shadow-glow hover:scale-105 active:scale-95 transition-all">Sign in</button>
+            <button id="lib-signin-btn" class="cta-generate">Sign in<span class="cta-arrow">↗</span></button>
         `;
         page.appendChild(note);
         note.querySelector('#lib-signin-btn').onclick = () => {

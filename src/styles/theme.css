@@ -1,0 +1,150 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Site look: near-black, editorial type (sans + italic serif accent), glassy
+   panels with hairline borders, pill buttons, one warm orange glow.
+   This file is NOT inside a Tailwind layer, so it overrides utility classes.
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+    --accent: #ff5a1f;
+    --accent-soft: rgba(255, 90, 31, 0.18);
+    --ink: #f4f1ec;            /* warm white for text and the main button */
+    --hairline: rgba(255, 255, 255, 0.08);
+    --hairline-strong: rgba(255, 255, 255, 0.16);
+    --glass: rgba(255, 255, 255, 0.035);
+    --font-display: 'Inter Tight Variable', 'Inter', system-ui, sans-serif;
+    --font-serif: 'Instrument Serif', 'Times New Roman', serif;
+}
+
+html, body { background: #060606; }
+body {
+    font-family: var(--font-display);
+    color: var(--ink);
+    background:
+        radial-gradient(1100px 520px at 50% -8%, rgba(255, 90, 31, 0.10), transparent 62%),
+        radial-gradient(900px 480px at 85% 110%, rgba(255, 90, 31, 0.07), transparent 60%),
+        radial-gradient(700px 420px at 8% 100%, rgba(120, 140, 110, 0.06), transparent 60%),
+        #060606;
+    background-attachment: fixed;
+}
+/* fine film grain */
+body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#app { background: transparent; position: relative; z-index: 1; }
+.bg-app-bg { background-color: transparent !important; }
+::selection { background: var(--accent); color: #000; }
+
+/* ── Type ─────────────────────────────────────────────────────────────── */
+.serif-i { font-family: var(--font-serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
+.display {
+    font-family: var(--font-display); font-weight: 300; letter-spacing: -0.035em; line-height: 0.98;
+    color: var(--ink);
+}
+.display .serif-i { color: rgba(244, 241, 236, 0.55); letter-spacing: -0.02em; }
+.eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px; border: 1px solid var(--hairline-strong);
+    background: rgba(255, 255, 255, 0.03); font-size: 11px; font-weight: 500; letter-spacing: 0.02em;
+    color: rgba(244, 241, 236, 0.75);
+}
+.eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.lede { color: rgba(244, 241, 236, 0.5); font-size: 15px; line-height: 1.55; font-weight: 400; letter-spacing: -0.005em; }
+
+/* ── Header ───────────────────────────────────────────────────────────── */
+.site-header {
+    background: linear-gradient(180deg, rgba(6, 6, 6, 0.92), rgba(6, 6, 6, 0.6));
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.wordmark { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.04em; }
+.wordmark .serif-i { font-weight: 400; font-size: 1.12em; margin-left: 1px; }
+.pill-nav {
+    align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+    border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.025);
+}
+.pill-nav-item {
+    cursor: pointer; white-space: nowrap; padding: 7px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 500; color: rgba(244, 241, 236, 0.55);
+    border: 1px solid transparent; transition: color .2s, background .2s, border-color .2s;
+}
+.pill-nav-item:hover { color: var(--ink); }
+.pill-nav-item.is-active { color: var(--ink); background: rgba(255, 255, 255, 0.07); border-color: var(--hairline-strong); }
+.mobile-nav { overflow-x: auto; scrollbar-width: none; width: max-content; max-width: 100%; }
+.mobile-nav::-webkit-scrollbar { display: none; }
+.ghost-pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px;
+    border: 1px solid var(--hairline-strong); background: rgba(255, 255, 255, 0.02);
+    color: rgba(244, 241, 236, 0.85); font-size: 13px; font-weight: 500; transition: all .2s;
+}
+.ghost-pill:hover { border-color: rgba(255, 255, 255, 0.35); color: #fff; background: rgba(255, 255, 255, 0.06); }
+
+/* ── Studio hero ──────────────────────────────────────────────────────── */
+.studio-hero { text-align: center; }
+.studio-hero h1 { font-size: clamp(40px, 7.2vw, 92px); }
+
+/* ── Prompt bar (glass panel) ─────────────────────────────────────────── */
+.studio-bar {
+    position: relative;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018)) !important;
+    border: 1px solid var(--hairline) !important;
+    border-radius: 28px !important;
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+.studio-bar-wrap { position: relative; }
+.studio-bar-wrap::before {
+    content: ''; position: absolute; left: 10%; right: 10%; bottom: -40px; height: 120px; z-index: -1;
+    background: radial-gradient(closest-side, rgba(255, 90, 31, 0.28), transparent); filter: blur(30px); pointer-events: none;
+}
+.studio-bar textarea { font-weight: 300; letter-spacing: -0.015em; color: var(--ink); }
+.studio-bar textarea::placeholder { color: rgba(244, 241, 236, 0.32); }
+
+/* control pills (model, size, length, …) */
+.ctl-pill {
+    border-radius: 999px !important; background: rgba(255, 255, 255, 0.035) !important;
+    border: 1px solid var(--hairline) !important; padding-top: 8px !important; padding-bottom: 8px !important;
+}
+.ctl-pill:hover { border-color: var(--hairline-strong) !important; background: rgba(255, 255, 255, 0.06) !important; }
+.ctl-pill span[id$="-label"] { font-weight: 500 !important; color: var(--ink); }
+.ctl-pill:hover span[id$="-label"] { color: #fff !important; }
+
+/* main call-to-action: warm white pill with an orange arrow circle */
+.cta-generate {
+    background: var(--ink) !important; color: #0b0b0b !important; border-radius: 999px !important;
+    font-weight: 600 !important; letter-spacing: -0.01em; padding: 6px 6px 6px 24px !important;
+    min-height: 48px; gap: 14px !important; display: inline-flex; align-items: center; justify-content: space-between; box-shadow: 0 10px 30px -10px rgba(255, 90, 31, 0.45) !important;
+    transform: none !important;
+}
+.cta-generate .cta-arrow {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 999px; background: var(--accent); color: #0b0b0b;
+    font-size: 16px; font-weight: 700; transition: transform .25s; flex: none;
+}
+.cta-generate:hover .cta-arrow { transform: rotate(45deg); }
+.cta-generate:disabled { opacity: 0.8; }
+
+/* upload buttons inside the bar */
+.studio-bar button.w-10.h-10 { border-radius: 14px !important; }
+
+/* small round helpers */
+.seg-tab { padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--hairline); color: rgba(244, 241, 236, 0.6); background: transparent; transition: all .2s; }
+.seg-tab:hover { color: var(--ink); border-color: var(--hairline-strong); }
+.seg-tab.is-on { background: var(--ink); color: #0b0b0b; border-color: var(--ink); }
+
+/* ── Menus / popovers ─────────────────────────────────────────────────── */
+.glass {
+    background: rgba(14, 14, 14, 0.94) !important; border: 1px solid var(--hairline) !important;
+    border-radius: 22px !important; backdrop-filter: blur(24px);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9) !important;
+}
+
+/* ── Results ─────────────────────────────────────────────────────────── */
+.result-media { border-radius: 24px !important; border: 1px solid var(--hairline) !important; }
+
+/* brand colour everywhere the old red was used */
+.shadow-glow { box-shadow: 0 0 24px rgba(255, 90, 31, 0.35) !important; }
+.ghost-pill.icon-only { width: 40px; padding: 0; justify-content: center; }
+
+/* key screen: solid card so the page behind doesn't show through */
+.auth-card { background: linear-gradient(180deg, rgba(24,24,24,0.98), rgba(12,12,12,0.98)) !important; }

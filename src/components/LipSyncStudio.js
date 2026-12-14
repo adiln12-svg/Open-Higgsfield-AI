@@ -5,6 +5,7 @@ import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
+import { getKieKey } from '../lib/guest.js';
 
 export function LipSyncStudio() {
     const container = document.createElement('div');
@@ -157,7 +158,7 @@ export function LipSyncStudio() {
     videoFileInput.onchange = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) { AuthModal(() => videoFileInput.click()); return; }
         showVideoSpinner();
@@ -226,7 +227,7 @@ export function LipSyncStudio() {
     audioFileInput.onchange = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) { AuthModal(() => audioFileInput.click()); return; }
         showAudioSpinner();
@@ -579,7 +580,7 @@ export function LipSyncStudio() {
     (async () => {
         const pending = getPendingJobs('lipsync');
         if (!pending.length) return;
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !localStorage.getItem('cf_backend')) return;
         const banner = document.createElement('div');
@@ -660,7 +661,7 @@ export function LipSyncStudio() {
             return;
         }
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) { AuthModal(() => generateBtn.click()); return; }
 

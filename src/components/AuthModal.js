@@ -1,5 +1,10 @@
 
+import { isGuest, GUEST_MESSAGE } from '../lib/guest.js';
+
 export function AuthModal(onSuccess) {
+    // Guests never get to enter a key: everything that needs one ends here.
+    if (isGuest()) { guestNotice(); return null; }
+
     const overlay = document.createElement('div');
     overlay.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md px-6';
 
@@ -53,4 +58,15 @@ export function AuthModal(onSuccess) {
 
 
     return overlay;
+}
+
+// Small toast shown to guests when they try to upload or generate.
+function guestNotice() {
+    document.querySelector('.guest-toast')?.remove();
+    const toast = document.createElement('div');
+    toast.className = 'guest-toast';
+    toast.setAttribute('role', 'status');
+    toast.textContent = GUEST_MESSAGE;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 4500);
 }

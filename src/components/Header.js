@@ -1,5 +1,6 @@
 import { BackendModal } from './BackendModal.js';
 import { logoutBackend } from '../lib/api.js';
+import { isGuest } from '../lib/guest.js';
 
 // Top bar: wordmark on the left, a floating pill menu in the middle (the
 // current page is the highlighted pill), key + sign-out pills on the right.
@@ -77,12 +78,20 @@ export function Header(navigate, startPage = 'library') {
     signOutBtn.onclick = async () => {
         signOutBtn.disabled = true;
         signOutBtn.textContent = 'Signing out…';
-        localStorage.removeItem('kie_key');
+        if (!isGuest()) localStorage.removeItem('kie_key');
         try { await logoutBackend(); } catch { /* no backend */ }
         window.location.href = '/__lock';
     };
 
-    right.appendChild(keyBtn);
+    if (isGuest()) {
+        // Guests get a label instead of the key button.
+        const tag = document.createElement('span');
+        tag.className = 'eyebrow';
+        tag.textContent = 'Guest preview';
+        right.appendChild(tag);
+    } else {
+        right.appendChild(keyBtn);
+    }
     right.appendChild(signOutBtn);
 
     bar.appendChild(logo);

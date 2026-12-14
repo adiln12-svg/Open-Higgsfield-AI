@@ -13,6 +13,7 @@ import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
 import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
+import { getKieKey } from '../lib/guest.js';
 
 function createInlineInstructions(type) {
     const el = document.createElement('div');
@@ -982,7 +983,7 @@ export function ImageStudio() {
         const pending = getPendingJobs('image');
         if (!pending.length) return;
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !localStorage.getItem('cf_backend')) return; // can't poll without key; jobs remain for next time
 
@@ -1075,7 +1076,7 @@ export function ImageStudio() {
             }
         }
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) {
             AuthModal(() => generateBtn.click());

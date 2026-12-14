@@ -8,6 +8,7 @@ import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pending
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
 import { createRefChips, translateRefLabels, checkRefLabels } from '../lib/refLabels.js';
 import { createCostLine, estimateVideo, videoSeconds, creditsUsed, refreshBalance } from '../lib/credits.js';
+import { getKieKey } from '../lib/guest.js';
 
 export function VideoStudio() {
     const container = document.createElement('div');
@@ -200,7 +201,7 @@ export function VideoStudio() {
         const file = e.target.files[0];
         if (!file) return;
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) {
             AuthModal(() => videoFileInput.click());
@@ -926,7 +927,7 @@ export function VideoStudio() {
         const pending = getPendingJobs('video');
         if (!pending.length) return;
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !localStorage.getItem('cf_backend')) return; // can't poll without key; jobs remain for next time
 
@@ -1046,7 +1047,7 @@ export function VideoStudio() {
             }
         }
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) {
             AuthModal(() => generateBtn.click());

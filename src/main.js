@@ -8,6 +8,7 @@ import { ImageStudio } from './components/ImageStudio.js';
 import { BackendModal } from './components/BackendModal.js';
 import { AuthModal } from './components/AuthModal.js';
 import { installMediaFallback } from './lib/mediaProxy.js';
+import { loadRole, isGuest } from './lib/guest.js';
 
 // Previews of kie.ai results fall back to this site's media proxy when the
 // result host is blocked on the visitor's network.
@@ -120,7 +121,7 @@ function bootApp(startPage = 'library') {
 // Boot sequence: check the session first, render the app only when
 // signed in, otherwise show nothing but the sign-in screen.
 showCheckingScreen();
-hasValidSession().then((ok) => {
-  if (ok || hasKieKey()) bootApp('home');
+Promise.all([hasValidSession(), loadRole()]).then(([ok]) => {
+  if (ok || hasKieKey() || isGuest()) bootApp('home');
   else showSignInGate();
 });

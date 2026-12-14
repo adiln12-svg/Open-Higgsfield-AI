@@ -4,6 +4,7 @@ import { kie } from '../lib/kie.js';
 import { CameraControls } from './CameraControls.js';
 import { buildNanoBananaPrompt, CAMERA_MAP, LENS_MAP, FOCAL_PERSPECTIVE, APERTURE_EFFECT } from '../lib/promptUtils.js';
 import { AuthModal } from './AuthModal.js';
+import { getKieKey } from '../lib/guest.js';
 
 export function CinemaStudio() {
     const container = document.createElement('div');
@@ -533,7 +534,7 @@ export function CinemaStudio() {
         const basePrompt = textarea.value.trim();
         if (!basePrompt) return;
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         const cfLogged = !!localStorage.getItem('cf_backend');
         if (!apiKey && !cfLogged) {
             AuthModal(() => generateBtn.click());

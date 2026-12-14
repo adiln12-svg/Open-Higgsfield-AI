@@ -1,6 +1,7 @@
 import { getModelById, getVideoModelById, getI2IModelById, getI2VModelById } from './models.js';
 import * as cf from './api.js';
 import { shrinkImage } from './shrinkImage.js';
+import { getKieKey, isGuest, GUEST_MESSAGE } from './guest.js';
 
 // Plain-English error text, with kie.ai's own message kept in full.
 function kieErrorText(code, msg) {
@@ -30,7 +31,8 @@ export class KieClient {
     }
 
     getKey() {
-        const key = window.__KIE_KEY__ || localStorage.getItem('kie_key');
+        if (isGuest()) throw new Error(GUEST_MESSAGE);
+        const key = window.__KIE_KEY__ || getKieKey();
         if (!key) throw new Error('API Key missing. Please set your kie.ai key in Settings.');
         return key;
     }

@@ -1,6 +1,7 @@
 import { kie } from '../lib/kie.js';
 import { AuthModal } from './AuthModal.js';
 import { getUploadHistory, saveUpload, removeUpload, generateThumbnail } from '../lib/uploadHistory.js';
+import { getKieKey } from '../lib/guest.js';
 
 /**
  * Creates a self-contained upload picker: a trigger button + history panel.
@@ -320,7 +321,7 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
         const files = Array.from(e.target.files);
         if (!files.length) return;
 
-        const apiKey = localStorage.getItem('kie_key');
+        const apiKey = getKieKey();
         if (!apiKey) {
             AuthModal(() => fileInput.click());
             return;

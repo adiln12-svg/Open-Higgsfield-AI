@@ -8,10 +8,17 @@
 //
 // Fails closed: if SITE_PASSWORD is missing or too short, the site stays
 // locked and says so.
+//
+// Optional guest password: GUEST_PASSWORD (at least 12 characters, different
+// from SITE_PASSWORD). It opens the site in "guest preview" mode for 7 days:
+// visitors can look around but the app turns off uploading and generating.
+// Changing or deleting GUEST_PASSWORD signs every guest out at once.
 
 const COOKIE = '__Host-site_auth';
 const SESSION_DAYS = 30;
+const GUEST_DAYS = 7;
 const MIN_LENGTH = 20;
+const GUEST_MIN_LENGTH = 12;
 const UNLOCK_PATH = '/__unlock';
 const LOCK_PATH = '/__lock';
 const STATUS_PATH = '/__lock-status';
@@ -58,6 +65,26 @@ async function validToken(password, token) {
   const [exp, sig] = String(token || '').split('.');
   if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < Date.now()) return false;
   return safeEqual(sig, await hmacHex(password, `site-auth:${exp}`));
+}
+
+// Guest token = "g<expiry ms>.<HMAC(guest password, 'guest-auth:' + expiry)>"
+async function makeGuestToken(guestPassword) {
+  const exp = Date.now() + GUEST_DAYS * 24 * 60 * 60 * 1000;
+  return `g${exp}.${await hmacHex(guestPassword, `guest-auth:${exp}`)}`;
+}
+
+async function validGuestToken(guestPassword, token) {
+  if (!guestPassword) return false;
+  const m = /^g(\d+)\.([0-9a-f]+)$/.exec(String(token || ''));
+  if (!m || Number(m[1]) < Date.now()) return false;
+  return safeEqual(m[2], await hmacHex(guestPassword, `guest-auth:${m[1]}`));
+}
+
+// Which role a token opens the site as: 'owner', 'guest' or '' (locked).
+async function roleFor(password, guestPassword, token) {
+  if (await validToken(password, token)) return 'owner';
+  if (await validGuestToken(guestPassword, token)) return 'guest';
+  return '';
 }
 
 const SECURITY_HEADERS = {
@@ -186,6 +213,13 @@ export default async (request, context) => {
   if (password.length < MIN_LENGTH) {
     return page(503, `Site locked: SITE_PASSWORD is set but too short. Use at least ${MIN_LENGTH} characters, then redeploy.`, { form: false });
   }
+  // Optional guest password; ignored unless long enough and not the owner's.
+  let guestPassword = '';
+  try { guestPassword = globalThis.Netlify?.env?.get?.('GUEST_PASSWORD') || ''; } catch { /* not available */ }
+  if (!guestPassword) {
+    try { guestPassword = globalThis.Deno?.env?.get?.('GUEST_PASSWORD') || ''; } catch { /* not permitted */ }
+  }
+  if (guestPassword.length < GUEST_MIN_LENGTH || guestPassword === password) guestPassword = '';
 
   const url = new URL(request.url);
 
@@ -201,18 +235,21 @@ export default async (request, context) => {
     try { supplied = String((await request.formData()).get('password') || ''); } catch { /* bad form */ }
     // Compare HMACs so the comparison takes the same time whatever was typed.
     const ok = safeEqual(await hmacHex(password, `check:${supplied}`), await hmacHex(password, `check:${password}`));
+    const guestOk = !ok && Boolean(guestPassword)
+      && safeEqual(await hmacHex(guestPassword, `check:${supplied}`), await hmacHex(guestPassword, `check:${guestPassword}`));
     const wantsJson = request.headers.get('x-site-lock') === '1';
-    if (!ok) {
+    if (!ok && !guestOk) {
       await new Promise(r => setTimeout(r, 1500)); // slow down guessing
       if (wantsJson) return json(401, { ok: false });
       return page(401, 'Wrong password.');
     }
-    const token = await makeToken(password);
-    const cookie = `${COOKIE}=${token}; Max-Age=${SESSION_DAYS * 86400}; ${COOKIE_ATTRS}`;
+    const days = guestOk ? GUEST_DAYS : SESSION_DAYS;
+    const token = guestOk ? await makeGuestToken(guestPassword) : await makeToken(password);
+    const cookie = `${COOKIE}=${token}; Max-Age=${days * 86400}; ${COOKIE_ATTRS}`;
     // Also set it through Netlify's cookie API, in case a raw Set-Cookie
     // header is dropped on the way out.
     try {
-      context?.cookies?.set?.({ name: COOKIE, value: token, path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: SESSION_DAYS * 86400 });
+      context?.cookies?.set?.({ name: COOKIE, value: token, path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: days * 86400 });
     } catch { /* API not available */ }
     if (wantsJson) return json(200, { ok: true, token }, { 'Set-Cookie': cookie });
     return new Response(null, {
@@ -229,13 +266,14 @@ export default async (request, context) => {
     return new Response(SW_SOURCE, { status: 200, headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Service-Worker-Allowed': '/', ...SECURITY_HEADERS } });
   }
 
-  const unlocked = await validToken(password, request.headers.get(AUTH_HEADER) || '')
-    || await validToken(password, readCookie(request, COOKIE));
+  const role = await roleFor(password, guestPassword, request.headers.get(AUTH_HEADER) || '')
+    || await roleFor(password, guestPassword, readCookie(request, COOKIE));
+  const unlocked = Boolean(role);
   // Lets the unlock script check that the browser kept the cookie.
   if (url.pathname === STATUS_PATH) {
     // Cookie *names* only (never values), to see where the unlock cookie is lost.
     const cookieNames = (request.headers.get('cookie') || '').split(';').map(c => c.trim().split('=')[0]).filter(Boolean);
-    return json(200, { unlocked, cookieNames });
+    return json(200, { unlocked, role, cookieNames });
   }
   if (unlocked) {
     return context.next();

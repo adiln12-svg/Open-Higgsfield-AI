@@ -249,3 +249,11 @@ body::before {
     .home-row-arrow { width: 36px; height: 36px; grid-row: 1; grid-column: 3; }
 }
 .home-foot { display: flex; justify-content: space-between; align-items: center; padding: 60px 6px 10px; font-size: 20px; }
+
+/* guest preview notice */
+.guest-toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 200;
+    max-width: min(520px, calc(100vw - 32px)); padding: 14px 22px; border-radius: 999px;
+    background: rgba(14, 14, 14, 0.96); border: 1px solid var(--hairline-strong); color: var(--ink);
+    font-size: 14px; text-align: center; box-shadow: 0 20px 60px -10px rgba(0, 0, 0, 0.9);
+}

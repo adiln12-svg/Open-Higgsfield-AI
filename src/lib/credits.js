@@ -1,3 +1,4 @@
+import { getKieKey } from './guest.js';
 // Credit costs, your Kie.ai balance, and what a finished job really cost.
 //
 // Kie.ai has no "quote" API, so estimates come from the prices on each model's
@@ -96,7 +97,7 @@ export function onBalance(fn) { listeners.add(fn); if (balance != null) fn(balan
 export function getCachedBalance() { return balance; }
 
 export function refreshBalance() {
-    const key = localStorage.getItem('kie_key');
+    const key = getKieKey();
     if (!key) return Promise.resolve(null);
     if (balancePromise) return balancePromise;
     balancePromise = fetch('https://api.kie.ai/api/v1/chat/credit', { headers: { Authorization: `Bearer ${key}` } })

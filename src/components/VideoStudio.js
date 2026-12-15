@@ -304,10 +304,30 @@ export function VideoStudio() {
     };
 
     // Keep the chosen model if it fits what's uploaded, otherwise pick the first that does.
+    // The Kie.ai model behind a menu entry (reference-image entries can point
+    // to a different endpoint than their id).
+    const kieIdOf = (id) => {
+        const m = [...t2vModels, ...i2vModels, ...refModels, ...v2vModels].find(x => x.id === id);
+        return m ? (m.kieModel || m.refs?.kieModel || m.id) : id;
+    };
+    // After a video is added, stay with the model family the user picked:
+    // HappyWan stays HappyWan, Kling stays Kling. "Video as Reference" is
+    // preferred: it has a set length, so its price is known up front (an
+    // edit lets the model choose the length).
+    const v2vMatchFor = (list, id) => {
+        const kieId = kieIdOf(id);
+        const family = kieId.split('/')[0];
+        const same = list.filter(m => m.kieModel === kieId);
+        const flash = kieId.includes('flash');
+        const fam = list.filter(m => (m.kieModel || '').split('/')[0] === family)
+            .sort((x, y) => Number(y.kieModel.includes('flash') === flash) - Number(x.kieModel.includes('flash') === flash));
+        return same.find(m => m.task === 'reference') || same[0]
+            || fam.find(m => m.task === 'reference' || m.task === 'kling') || fam[0] || null;
+    };
     const chooseModelForState = () => {
         const list = getCurrentModels();
         const keep = list.find(m => m.id === selectedModel);
-        const m = keep || list[0];
+        const m = keep || (v2vMode && v2vMatchFor(list, selectedModel)) || list[0];
         selectedModel = m.id;
         selectedModelName = m.name;
         setLabel('v-model-btn-label', selectedModelName);

@@ -67,9 +67,12 @@ export function estimateVideo({ kieModel, resolution, outSeconds, inSeconds = 0,
         return { credits: r.outV * secs, detail: `${fmt(r.outV)} credits/sec × ${fmt(secs)}s (Kling bills your ${fmt(inSeconds)}s video + ${fmt(out)}s new, at least 2 × new)` };
     }
     const credits = r.inV * inSeconds + r.outV * out;
-    const detail = r.inV === r.outV
+    let detail = r.inV === r.outV
         ? `${fmt(r.outV)} credits/sec × ${fmt(inSeconds + out)}s (your ${fmt(inSeconds)}s video + ${fmt(out)}s new)`
         : `your ${fmt(inSeconds)}s video × ${fmt(r.inV)} + ${fmt(out)}s new × ${fmt(r.outV)} credits/sec`;
+    // For an edit the model picks the length, so Kie.ai can refuse to start
+    // unless your balance covers a longer result than this estimate.
+    if (task === 'edit') detail += ' — estimate: for edits the model picks the length, so Kie.ai may want more credits available before it starts';
     return { credits, detail };
 }
 

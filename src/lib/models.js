@@ -750,6 +750,8 @@ export const v2vModels = [
     { description: 'Change things in your video (keeps its length)' }),
   hw('v2v/happywan-prime-edit', 'HappyWan Prime · Edit Video', 'happywan/video-prime', 'edit',
     { description: 'Higher quality edit of your video' }),
+  hw('v2v/happywan-prime-reference', 'HappyWan Prime · Video as Reference', 'happywan/video-prime', 'reference',
+    { description: 'Higher quality new video using yours as a reference' }),
   hw('v2v/happywan-extend', 'HappyWan · Extend Video', 'happywan/video', 'extend',
     { description: 'Continue your video for longer' }),
   hw('v2v/happywan-reference', 'HappyWan · Video as Reference', 'happywan/video', 'reference',

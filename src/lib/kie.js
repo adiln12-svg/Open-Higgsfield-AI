@@ -9,6 +9,7 @@ function kieErrorText(code, msg) {
     if (Number(code) === 402) {
         return 'Not enough Kie.ai credits for this generation, so Kie.ai did not start it (nothing was charged).\n\n'
             + 'Videos cost per second, and with a reference video Kie.ai also charges for the length of your uploaded video. '
+            + 'For "Edit Video" the model chooses the length, so Kie.ai may want more credits available than the estimate — "Video as Reference" with a set length avoids that. '
             + 'To make it cheaper: use a shorter reference video, a shorter length, or 480p/720p, or try the Flash model. '
             + 'Or top up at kie.ai.\n\nKie.ai said: ' + said;
     }

@@ -22,7 +22,8 @@ const RELEASE_PAGE = 'https://github.com/adiln12-svg/Open-Higgsfield-AI/releases
 // For testing only: a different feed when running from source (never in the installed app).
 const FEED_BASE = (!app.isPackaged && process.env.VANTAGE_UPDATE_FEED) || RELEASE_BASE;
 const FIRST_CHECK_MS = 5000;
-const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
+const CHECK_EVERY_MS = 30 * 60 * 1000;
+const FOCUS_RECHECK_MS = 10 * 60 * 1000; // also check on returning to the app, at most this often
 const ZIP_NAME = /^Vantage-mac-[A-Za-z-]+\.zip$/;
 
 let getWindow = () => null;
@@ -30,6 +31,7 @@ let origin = '';
 let latest = null;      // parsed latest.json when it is newer than this app
 let state = { status: 'none', current: app.getVersion() };
 let busy = false;
+let lastCheck = 0;
 
 function newer(a, b) {
     const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
@@ -55,6 +57,7 @@ function fileForThisMac(info) {
 
 async function check({ manual = false } = {}) {
     if (busy) return;
+    lastCheck = Date.now();
     let info;
     try {
         const res = await net.fetch(`${FEED_BASE}/latest.json?t=${Date.now()}`, { cache: 'no-store' });
@@ -187,6 +190,7 @@ function setupUpdater(opts) {
     ipcMain.handle('update:open-page', (event) => { if (fromApp(event)) shell.openExternal(RELEASE_PAGE); });
     setTimeout(() => check(), FIRST_CHECK_MS);
     setInterval(() => check(), CHECK_EVERY_MS);
+    app.on('browser-window-focus', () => { if (Date.now() - lastCheck > FOCUS_RECHECK_MS) check(); });
 }
 
 module.exports = { setupUpdater, checkForUpdates: () => check({ manual: true }), newer };

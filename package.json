@@ -2,7 +2,7 @@
   "name": "open-higgsfield-ai",
   "description": "Open-source alternative to Higgsfield AI — AI image, video, cinema and lip sync studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "workspaces": [
     "packages/studio"
   ],

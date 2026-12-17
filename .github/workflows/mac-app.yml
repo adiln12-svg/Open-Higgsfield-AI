@@ -14,12 +14,16 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    # Built on Linux (the same way it is tested), so it does not depend on
+    # which Mac machines GitHub offers. rcodesign signs the app for macOS.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install the Mac signing tool (rcodesign)
+        run: cargo install apple-codesign --locked --no-default-features
       - run: npm install --no-audit --no-fund
       - run: npx vite build
       - run: npm run package:mac

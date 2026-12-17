@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['src/**', 'electron/**', 'public/**', 'index.html', 'package.json', 'scripts/**', 'build/**', 'vite.config.*']
+    paths: ['.github/workflows/mac-app.yml', 'src/**', 'electron/**', 'public/**', 'index.html', 'package.json', 'scripts/**', 'build/**', 'vite.config.*']
 
 permissions:
   contents: write

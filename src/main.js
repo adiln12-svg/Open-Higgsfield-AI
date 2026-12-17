@@ -10,9 +10,12 @@ import { AuthModal } from './components/AuthModal.js';
 import { installMediaFallback } from './lib/mediaProxy.js';
 import { loadRole, isGuest } from './lib/guest.js';
 import { installDesktopUpdates } from './lib/desktopUpdate.js';
+import { installErrorCapture } from './lib/logs.js';
 
 // Previews of kie.ai results fall back to this site's media proxy when the
 // result host is blocked on the visitor's network.
+// Errors anywhere in the app go to the Errors log (Logs page).
+installErrorCapture();
 installMediaFallback();
 // Mac app only: shows the "Update available" bar.
 installDesktopUpdates();
@@ -21,34 +24,35 @@ const app = document.querySelector('#app');
 let contentArea;
 let booted = false;
 
-// Router
-function navigate(page) {
-  if (!contentArea) return;
-  contentArea.innerHTML = '';
+// Router. Pages load on demand; if another page is chosen while one is
+// still loading, only the latest choice is shown (no two pages at once).
+const PAGES = {
+  home: () => import('./components/HomePage.js').then(m => m.HomePage),
+  image: () => Promise.resolve(ImageStudio),
+  video: () => import('./components/VideoStudio.js').then(m => m.VideoStudio),
+  library: () => import('./components/LibraryPage.js').then(m => m.LibraryPage),
+  cinema: () => import('./components/CinemaStudio.js').then(m => m.CinemaStudio),
+  lipsync: () => import('./components/LipSyncStudio.js').then(m => m.LipSyncStudio),
+  logs: () => import('./components/LogsPage.js').then(m => m.LogsPage),
+};
+let navToken = 0;
 
-  if (page === 'home') {
-    import('./components/HomePage.js').then(({ HomePage }) => {
-      contentArea.appendChild(HomePage());
+function navigate(page) {
+  if (!contentArea || !PAGES[page]) return;
+  const token = ++navToken;
+  contentArea.innerHTML = '';
+  PAGES[page]()
+    .then((Page) => {
+      if (token !== navToken) return;
+      contentArea.innerHTML = '';
+      contentArea.appendChild(Page());
+    })
+    .catch((e) => {
+      if (token !== navToken) return;
+      console.error('[Vantage] Page failed to open:', e);
+      import('./lib/logs.js').then(({ logError }) => logError({ source: 'App', message: `The ${page} page failed to open: ${e?.message || e}`, detail: { stack: e?.stack } }));
+      contentArea.innerHTML = '<p class="lede" style="text-align:center;padding:80px 20px">This page could not open. Try again, or restart Vantage.</p>';
     });
-  } else if (page === 'image') {
-    contentArea.appendChild(ImageStudio());
-  } else if (page === 'video') {
-    import('./components/VideoStudio.js').then(({ VideoStudio }) => {
-      contentArea.appendChild(VideoStudio());
-    });
-  } else if (page === 'library') {
-    import('./components/LibraryPage.js').then(({ LibraryPage }) => {
-      contentArea.appendChild(LibraryPage());
-    });
-  } else if (page === 'cinema') {
-    import('./components/CinemaStudio.js').then(({ CinemaStudio }) => {
-      contentArea.appendChild(CinemaStudio());
-    });
-  } else if (page === 'lipsync') {
-    import('./components/LipSyncStudio.js').then(({ LipSyncStudio }) => {
-      contentArea.appendChild(LipSyncStudio());
-    });
-  }
 }
 
 // Event Listener for Navigation

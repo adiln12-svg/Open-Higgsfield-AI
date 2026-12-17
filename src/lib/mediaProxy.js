@@ -17,6 +17,19 @@ function isRemote(url) {
     }
 }
 
+const warnedHosts = new Set();
+function noteBlocked(url) {
+    let host = '';
+    try { host = new URL(url, location.href).hostname; } catch { return; }
+    if (warnedHosts.has(host)) return;
+    warnedHosts.add(host);
+    import('./logs.js').then(({ logError }) => logError({
+        level: 'warning', source: 'Media',
+        message: `Result files from ${host} didn't load directly, so Vantage fetched them another way.`,
+        detail: { host, example: url },
+    })).catch(() => {});
+}
+
 export function proxiedMediaUrl(url, name) {
     const params = new URLSearchParams({ url });
     if (name) params.set('name', name);
@@ -37,8 +50,12 @@ export async function fetchMedia(url) {
     } catch { /* fall through to the proxy */ }
     clearTimeout(timer);
     if (!isRemote(url)) throw new Error('Could not load media');
+    noteBlocked(url);
     const res = await fetch(proxiedMediaUrl(url));
-    if (!res.ok) throw new Error(`Could not load media (${res.status})`);
+    if (!res.ok) {
+        import('./logs.js').then(({ logError }) => logError({ source: 'Media', message: `Could not load a result file (${res.status})`, detail: { url } })).catch(() => {});
+        throw new Error(`Could not load media (${res.status})`);
+    }
     return res;
 }
 
@@ -47,6 +64,7 @@ function switchToProxy(el) {
     const src = el.getAttribute('src');
     if (!src || !isRemote(src)) return;
     el.dataset.mediaProxied = '1';
+    noteBlocked(src);
     el.setAttribute('src', proxiedMediaUrl(src));
     if (el instanceof HTMLSourceElement) el.parentElement?.load?.();
     else if (el instanceof HTMLVideoElement) el.load?.();

@@ -2,10 +2,41 @@ import { getModelById, getVideoModelById, getI2IModelById, getI2VModelById } fro
 import * as cf from './api.js';
 import { shrinkImage } from './shrinkImage.js';
 import { getKieKey, isGuest, GUEST_MESSAGE } from './guest.js';
+import { startActivity, updateActivity, findActivityByTask, logError } from './logs.js';
+
+// All result links kie.ai reported for a finished job.
+function resultUrls(data) {
+    if (Array.isArray(data?.resultUrls) && data.resultUrls.length) return data.resultUrls;
+    if (data?.response?.resultUrls?.length) return data.response.resultUrls;
+    if (typeof data?.resultJson === 'string') {
+        try { const p = JSON.parse(data.resultJson); if (p?.resultUrls?.length) return p.resultUrls; } catch { /* not JSON */ }
+    }
+    return data?.url ? [data.url] : [];
+}
+
+// Records a finished job in the Activity log (and a failed one in Errors too).
+function logDone(id, data) {
+    const credits = Number(data?.creditsConsumed);
+    updateActivity(id, {
+        status: 'success',
+        results: resultUrls(data),
+        credits: Number.isFinite(credits) ? credits : null,
+        kieSeconds: Number.isFinite(Number(data?.costTime)) ? Math.round(Number(data.costTime) / 1000) : null,
+    });
+}
+function logFailed(id, error, extra = {}) {
+    const message = error?.message || String(error);
+    if (id) updateActivity(id, { status: 'failed', error: message });
+    logError({ source: 'Generation', message, detail: { ...extra, stack: error?.stack } });
+}
 
 // Plain-English error text, with kie.ai's own message kept in full.
-function kieErrorText(code, msg) {
+function kieErrorText(code, msg, kind = '') {
     const said = msg || 'Unknown error';
+    if (Number(code) === 402 && /image/i.test(kind) && !/video/i.test(kind)) {
+        return 'Not enough Kie.ai credits for this image, so Kie.ai did not start it (nothing was charged).\n\n'
+            + 'Try a lower quality or size, fewer reference images, or top up at kie.ai.\n\nKie.ai said: ' + said;
+    }
     if (Number(code) === 402) {
         return 'Not enough Kie.ai credits for this generation, so Kie.ai did not start it (nothing was charged).\n\n'
             + 'Videos cost per second, and with a reference video Kie.ai also charges for the length of your uploaded video. '
@@ -39,6 +70,22 @@ export class KieClient {
     }
 
     async _submitTask(model, input, params = {}) {
+        const logId = startActivity({ kind: params.kind, model, input });
+        let taskId = '';
+        try {
+            const result = await this._submitTaskInner(model, input, {
+                ...params,
+                onRequestId: (id) => { taskId = id; updateActivity(logId, { status: 'running', taskId: id }); if (params.onRequestId) params.onRequestId(id); },
+            });
+            logDone(logId, result);
+            return result;
+        } catch (e) {
+            logFailed(logId, e, { model, taskId });
+            throw e;
+        }
+    }
+
+    async _submitTaskInner(model, input, params = {}) {
         const key = this.getKey();
         const body = { model, input };
         console.log('[Kie] createTask:', model);
@@ -60,7 +107,7 @@ export class KieClient {
         console.log('[Kie] Submit Response:', json);
 
         if (json.code && json.code !== 200) {
-            throw new Error(kieErrorText(json.code, json.msg));
+            throw new Error(kieErrorText(json.code, json.msg, params.kind));
         }
 
         const taskId = json.data?.taskId;
@@ -147,6 +194,20 @@ export class KieClient {
     }
 
     async pollForResult(requestId, key, maxAttempts = 300, interval = 2000) {
+        const logId = findActivityByTask(String(requestId))
+            || startActivity({ kind: 'Resumed job', model: '', input: { taskId: requestId } });
+        updateActivity(logId, { status: 'running', taskId: String(requestId) });
+        try {
+            const result = await this._pollForResultInner(requestId, key, maxAttempts, interval);
+            logDone(logId, result);
+            return result;
+        } catch (e) {
+            logFailed(logId, e, { taskId: requestId });
+            throw e;
+        }
+    }
+
+    async _pollForResultInner(requestId, key, maxAttempts = 300, interval = 2000) {
         if (String(requestId).startsWith('cf:')) {
             return cf.resumePoll(requestId, maxAttempts, interval);
         }
@@ -307,7 +368,7 @@ export class KieClient {
         const settings = modelInfo.direct ? modelInfo : { mode: params.image_url ? 'image_input' : null };
         const input = this._imageInput(params, settings);
 
-        const result = await this._submitTask(modelInfo.slug, input, { onRequestId: params.onRequestId });
+        const result = await this._submitTask(modelInfo.slug, input, { kind: params.image_url ? 'Image edit' : 'Image', onRequestId: params.onRequestId });
         const imageUrl = this._extractUrl(result) || result.url || result.output?.url;
         console.log('[Kie] Image URL:', imageUrl);
         return { ...result, url: imageUrl };
@@ -322,7 +383,7 @@ export class KieClient {
         const settings = this._editModel(params.model);
         const input = this._imageInput(params, settings);
 
-        const result = await this._submitTask(settings.slug, input, { onRequestId: params.onRequestId });
+        const result = await this._submitTask(settings.slug, input, { kind: 'Image edit', onRequestId: params.onRequestId });
         const imageUrl = this._extractUrl(result) || result.url || result.output?.url;
         console.log('[Kie] I2I Result URL:', imageUrl);
         return { ...result, url: imageUrl };
@@ -350,6 +411,30 @@ export class KieClient {
 
     async _runVideo(settings, params) {
         if (settings.family === 'veo') {
+            const logId = startActivity({ kind: params.kind || (params.image_url ? 'Image to video' : 'Text to video'), model: settings.model, input: { ...params, onRequestId: undefined } });
+            let taskId = '';
+            try {
+                const result = await this._runVeo(settings, {
+                    ...params,
+                    onRequestId: (id) => { taskId = id; updateActivity(logId, { status: 'running', taskId: id }); if (params.onRequestId) params.onRequestId(id); },
+                });
+                logDone(logId, result);
+                return result;
+            } catch (e) {
+                logFailed(logId, e, { model: settings.model, taskId });
+                throw e;
+            }
+        }
+
+        const input = this._videoInput(params, settings);
+        const result = await this._submitTask(settings.model, input, { kind: params.kind || (params.image_url ? 'Image to video' : 'Text to video'), onRequestId: params.onRequestId, maxAttempts: 900 });
+        const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
+        console.log('[Kie] Video URL:', videoUrl);
+        return { ...result, url: videoUrl };
+    }
+
+    async _runVeo(settings, params) {
+        {
             const key = this.getKey();
             const body = {
                 prompt: params.prompt,
@@ -377,7 +462,7 @@ export class KieClient {
             }
 
             const json = await response.json();
-            if (json.code && json.code !== 200) throw new Error(kieErrorText(json.code, json.msg));
+            if (json.code && json.code !== 200) throw new Error(kieErrorText(json.code, json.msg, 'Video'));
 
             const taskId = json.data?.taskId;
             if (!taskId) return json;
@@ -389,12 +474,6 @@ export class KieClient {
             console.log('[Kie] Veo Result URL:', videoUrl);
             return { ...result, url: videoUrl };
         }
-
-        const input = this._videoInput(params, settings);
-        const result = await this._submitTask(settings.model, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
-        const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
-        console.log('[Kie] Video URL:', videoUrl);
-        return { ...result, url: videoUrl };
     }
 
     /**
@@ -427,7 +506,7 @@ export class KieClient {
         if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
         if (params.resolution) input.resolution = params.resolution;
         if (params.duration) input.duration = Number(params.duration);
-        const result = await this._submitTask(m.refs.kieModel || m.id, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
+        const result = await this._submitTask(m.refs.kieModel || m.id, input, { kind: 'Video (references)', onRequestId: params.onRequestId, maxAttempts: 900 });
         const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
         return { ...result, url: videoUrl };
     }
@@ -456,7 +535,7 @@ export class KieClient {
         if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
         if (params.duration && m.durations?.length) input.duration = Number(params.duration);
         if (m.fixedInput) Object.assign(input, m.fixedInput);
-        const result = await this._submitTask(m.kieModel, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
+        const result = await this._submitTask(m.kieModel, input, { kind: 'Video to video', onRequestId: params.onRequestId, maxAttempts: 900 });
         const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
         return { ...result, url: videoUrl };
     }
@@ -495,7 +574,7 @@ export class KieClient {
             throw new Error('LipSync requires both a source (image or video) and an audio file.');
         }
 
-        const result = await this._submitTask(slug, input, { onRequestId: params.onRequestId, maxAttempts: 900 });
+        const result = await this._submitTask(slug, input, { kind: 'Lip sync', onRequestId: params.onRequestId, maxAttempts: 900 });
         const videoUrl = this._extractUrl(result) || result.url || result.output?.url;
         console.log('[Kie] LipSync Result URL:', videoUrl);
         return { ...result, url: videoUrl };
@@ -509,7 +588,16 @@ export class KieClient {
      * Uploads a file to kie.ai and returns its URL. Photos are shrunk first so
      * the upload is quick. onProgress(0..1) reports how much has been sent.
      */
-    async uploadFile(file, { onProgress } = {}) {
+    async uploadFile(file, opts = {}) {
+        try {
+            return await this._uploadFileInner(file, opts);
+        } catch (e) {
+            logError({ source: 'Upload', message: e?.message || String(e), detail: { file: file?.name, sizeMB: file?.size ? +(file.size / 1e6).toFixed(2) : null, type: file?.type } });
+            throw e;
+        }
+    }
+
+    async _uploadFileInner(file, { onProgress } = {}) {
         const bridge = cfPath();
         if (bridge) return bridge.uploadFile(file);
         const key = this.getKey();

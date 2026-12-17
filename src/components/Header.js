@@ -9,8 +9,8 @@ export function Header(navigate, startPage = 'library') {
     const header = document.createElement('header');
     header.className = 'site-header w-full z-50 sticky top-0';
 
-    const items = ['Home', 'Image', 'Video', 'Lip Sync', 'Cinema Studio', 'Library'];
-    const pageForItem = { 'Home': 'home', 'Library': 'library', 'Image': 'image', 'Video': 'video', 'Lip Sync': 'lipsync', 'Cinema Studio': 'cinema' };
+    const items = ['Home', 'Image', 'Video', 'Lip Sync', 'Cinema Studio', 'Library', 'Logs'];
+    const pageForItem = { 'Home': 'home', 'Library': 'library', 'Image': 'image', 'Video': 'video', 'Lip Sync': 'lipsync', 'Cinema Studio': 'cinema', 'Logs': 'logs' };
     const startItem = Object.keys(pageForItem).find(k => pageForItem[k] === startPage) || 'Home';
 
     const bar = document.createElement('div');

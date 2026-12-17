@@ -15,6 +15,7 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
+const { reportError } = require('./logfiles.cjs');
 
 const RELEASE_BASE = 'https://github.com/adiln12-svg/Open-Higgsfield-AI/releases/download/mac-latest';
 const RELEASE_PAGE = 'https://github.com/adiln12-svg/Open-Higgsfield-AI/releases/tag/mac-latest';
@@ -60,6 +61,7 @@ async function check({ manual = false } = {}) {
         if (!res.ok) throw new Error(`the update server answered ${res.status}`);
         info = await res.json();
     } catch (e) {
+        reportError('Updates', `Could not check for updates: ${e.message}`, { feed: FEED_BASE }, 'warning');
         if (manual) dialog.showMessageBox({ type: 'warning', message: 'Could not check for updates', detail: `Check your internet connection and try again.\n(${e.message})` });
         return;
     }
@@ -168,6 +170,7 @@ async function install() {
         busy = false;
         if (work) fs.rmSync(work, { recursive: true, force: true });
         setState({ status: 'error', version: latest.version, message: `Update failed: ${e.message}` });
+        reportError('Updates', `Update to ${latest.version} failed: ${e.message}`, { stack: e.stack });
     }
 }
 

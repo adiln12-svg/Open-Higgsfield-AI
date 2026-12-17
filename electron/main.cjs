@@ -13,6 +13,11 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { setupUpdater, checkForUpdates } = require('./updater.cjs');
+const { setupLogFiles, reportError } = require('./logfiles.cjs');
+
+// Anything that goes wrong in the app itself ends up in the Errors log.
+process.on('uncaughtException', (e) => reportError('Mac app', e.message, { stack: e.stack }));
+process.on('unhandledRejection', (e) => reportError('Mac app', e?.message || String(e), { stack: e?.stack }));
 
 const SCHEME = 'app';
 const HOST = 'vantage';
@@ -49,9 +54,13 @@ async function downloadMedia(url) {
     try {
         upstream = await net.fetch(source.toString(), { headers: { 'User-Agent': 'Vantage-Desktop/1.0' } });
     } catch (e) {
+        reportError('Media download', `Could not fetch a result file: ${e.message}`, { url: source.toString() });
         return new Response(`Could not fetch media: ${e.message}`, { status: 502 });
     }
-    if (!upstream.ok || !upstream.body) return new Response(`Media fetch failed (${upstream.status})`, { status: 502 });
+    if (!upstream.ok || !upstream.body) {
+        reportError('Media download', `Result file fetch failed (${upstream.status})`, { url: source.toString() });
+        return new Response(`Media fetch failed (${upstream.status})`, { status: 502 });
+    }
     const type = upstream.headers.get('content-type') || 'application/octet-stream';
     const headers = new Headers({
         'Content-Type': type,
@@ -106,6 +115,8 @@ function createWindow() {
 
     mainWindow.loadURL(`${ORIGIN}/`);
     mainWindow.once('ready-to-show', () => mainWindow.show());
+    mainWindow.webContents.on('render-process-gone', (_e, details) => reportError('Mac app', `The app page stopped unexpectedly (${details.reason})`, details));
+    mainWindow.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => { if (isMain) reportError('Mac app', `The app page failed to load: ${desc} (${code})`, { url }); });
     mainWindow.on('closed', () => { mainWindow = null; });
 
     // Links that open a new window (e.g. "Get an API key at kie.ai") go to
@@ -162,6 +173,7 @@ app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     buildMenu();
     createWindow();
+    setupLogFiles({ getWindow: () => mainWindow, origin: ORIGIN });
     setupUpdater({ getWindow: () => mainWindow, origin: ORIGIN });
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });

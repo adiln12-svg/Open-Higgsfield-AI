@@ -32,8 +32,10 @@ export function installDesktopUpdates() {
         } else if (s.status === 'downloading') {
             const pct = Math.max(0, Math.min(100, Number(s.progress) || 0));
             bar.innerHTML = `
-                <div class="update-bar__text"><span class="update-bar__eyebrow">Updating</span><span>Downloading ${v}… ${pct}%</span></div>
+                <div class="update-bar__text"><span class="update-bar__eyebrow">Updating</span><span>Downloading ${v}… ${pct}%</span>${s.detail ? `<span class="update-bar__detail"></span>` : ''}</div>
                 <div class="update-bar__track"><div class="update-bar__fill" style="width:${pct}%"></div></div>`;
+            const d = bar.querySelector('.update-bar__detail');
+            if (d) d.textContent = s.detail;
         } else if (s.status === 'installing') {
             bar.innerHTML = `
                 <div class="update-bar__text"><span class="update-bar__eyebrow">Updating</span><span>Installing — Vantage will close and reopen in a moment.</span></div>`;

@@ -11,11 +11,16 @@
 // Files only ever come from this repository's own Releases page.
 const { app, ipcMain, dialog, net, shell } = require('electron');
 const path = require('path');
-const fs = require('fs');
+// original-fs: Electron's plain file access. The normal one treats .asar files
+// (the app's own code archive) as folders, which breaks copying and replacing them.
+const fs = (() => { try { return require('original-fs'); } catch { return require('fs'); } })();
 const os = require('os');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const { reportError } = require('./logfiles.cjs');
+const { quickUpdate } = require('./quickupdate.cjs');
+
+const mb = (n) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 
 const RELEASE_BASE = 'https://github.com/adiln12-svg/Open-Higgsfield-AI/releases/download/mac-latest';
 const RELEASE_PAGE = 'https://github.com/adiln12-svg/Open-Higgsfield-AI/releases/tag/mac-latest';
@@ -112,7 +117,7 @@ async function download(url, dest, expected) {
         got += value.length;
         if (!out.write(value)) await new Promise((r) => out.once('drain', r));
         const pct = total ? Math.min(99, Math.floor((got / total) * 100)) : 0;
-        if (pct !== lastPct) { lastPct = pct; setState({ status: 'downloading', version: latest.version, progress: pct }); }
+        if (pct !== lastPct) { lastPct = pct; setState({ status: 'downloading', version: latest.version, progress: pct, detail: total ? `${mb(got)} of ${mb(total)}` : '' }); }
     }
     await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
     if (hash.digest('hex') !== expected.sha256) throw new Error('the download was damaged (fingerprint did not match). Please try again.');
@@ -152,17 +157,40 @@ async function install() {
         if (process.platform !== 'darwin') throw new Error('updating in place only works on a Mac.');
         const bundle = currentBundle();
         work = fs.mkdtempSync(path.join(os.tmpdir(), 'vantage-update-'));
-        const zip = path.join(work, file.name);
-        setState({ status: 'downloading', version: latest.version, progress: 0 });
-        await download(`${FEED_BASE}/${file.name}`, zip, file);
-
-        setState({ status: 'installing', version: latest.version });
+        const url = `${FEED_BASE}/${file.name}`;
         const stage = path.join(work, 'new');
-        fs.mkdirSync(stage);
-        await run('/usr/bin/ditto', ['-x', '-k', zip, stage]);
         const fresh = path.join(stage, 'Vantage.app');
+        fs.mkdirSync(stage);
+        setState({ status: 'downloading', version: latest.version, progress: 0, detail: 'Checking what changed…' });
+
+        // Fast way first: copy the installed app and download only the changed files.
+        let quick = null;
+        try {
+            await run('/usr/bin/ditto', [bundle, fresh]);
+            quick = await quickUpdate({
+                url, zipSize: file.size, staged: fresh,
+                onProgress: (done, total) => setState({
+                    status: 'downloading', version: latest.version,
+                    progress: total ? Math.min(99, Math.floor((done / total) * 100)) : 99,
+                    detail: `${mb(done)} of ${mb(total)} (only what changed)`,
+                }),
+            });
+        } catch (e) {
+            reportError('Updates', `Quick update was not possible, downloading the full app instead: ${e.message}`, null, 'warning');
+            fs.rmSync(fresh, { recursive: true, force: true });
+        }
+
+        // Otherwise the whole app, as one zip, checked against its fingerprint.
+        if (!quick) {
+            const zip = path.join(work, file.name);
+            setState({ status: 'downloading', version: latest.version, progress: 0 });
+            await download(url, zip, file);
+            setState({ status: 'installing', version: latest.version });
+            await run('/usr/bin/ditto', ['-x', '-k', zip, stage]);
+            fs.rmSync(zip, { force: true });
+        }
+        setState({ status: 'installing', version: latest.version });
         if (!fs.existsSync(path.join(fresh, 'Contents', 'MacOS', 'Vantage'))) throw new Error('the downloaded app looks incomplete. Please try again.');
-        fs.rmSync(zip, { force: true });
 
         const script = path.join(work, 'swap.sh');
         fs.writeFileSync(script, SWAP_SCRIPT, { mode: 0o755 });

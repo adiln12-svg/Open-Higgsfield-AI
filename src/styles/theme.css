@@ -344,3 +344,4 @@ body::before {
     .log-row.is-activity > :nth-child(3), .log-row.is-activity > :nth-child(4), .log-row.is-activity > :nth-child(6), .log-row.is-activity > :nth-child(7) { display: none; }
     .log-detail { padding-left: 18px; }
 }
+.update-bar__detail { font-family: var(--font-mono); font-size: 12px; color: rgba(244, 241, 236, 0.5); }

@@ -224,6 +224,13 @@ export default async (request, context) => {
   const url = new URL(request.url);
 
   if (url.pathname === LOCK_PATH) {
+    // The unlock cookie is also set through Netlify's cookie API (a raw
+    // Set-Cookie header can be dropped on the way out), so it has to be
+    // cleared the same way, or signing out leaves the site unlocked.
+    try { context?.cookies?.delete?.({ name: COOKIE, path: '/' }); } catch { /* API not available */ }
+    try {
+      context?.cookies?.set?.({ name: COOKIE, value: '', path: '/', httpOnly: true, secure: true, sameSite: 'Lax', maxAge: 0, expires: new Date(0) });
+    } catch { /* API not available */ }
     return new Response(null, {
       status: 303,
       headers: { Location: '/', 'Set-Cookie': `${COOKIE}=; Max-Age=0; ${COOKIE_ATTRS}`, ...SECURITY_HEADERS },

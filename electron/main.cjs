@@ -12,6 +12,7 @@ const { app, BrowserWindow, Menu, protocol, net, shell, session } = require('ele
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const { setupUpdater, checkForUpdates } = require('./updater.cjs');
 
 const SCHEME = 'app';
 const HOST = 'vantage';
@@ -99,6 +100,7 @@ function createWindow() {
             nodeIntegration: false,
             sandbox: true,
             spellcheck: true,
+            preload: path.join(__dirname, 'preload.cjs'),
         },
     });
 
@@ -124,7 +126,19 @@ function buildMenu() {
     // Standard Mac menus, so Copy/Paste (e.g. pasting your API key), Undo,
     // zoom and full screen work with the usual shortcuts.
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-        { role: 'appMenu' },
+        {
+            label: app.name,
+            submenu: [
+                { role: 'about' },
+                { label: 'Check for Updates…', click: () => checkForUpdates() },
+                { type: 'separator' },
+                { role: 'services' },
+                { type: 'separator' },
+                { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' },
+                { type: 'separator' },
+                { role: 'quit' },
+            ],
+        },
         { role: 'editMenu' },
         {
             label: 'View',
@@ -148,6 +162,7 @@ app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     buildMenu();
     createWindow();
+    setupUpdater({ getWindow: () => mainWindow, origin: ORIGIN });
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 

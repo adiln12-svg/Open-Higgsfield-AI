@@ -19,13 +19,27 @@ const TAIL_BYTES = 70000; // end-of-zip record plus room for a zip comment
 const PARALLEL = 4;
 const ROOT = 'Vantage.app/';
 
+// One piece of the zip; retried a few times if the connection drops.
 async function fetchRange(url, start, end) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fetchRangeOnce(url, start, end);
+        } catch (e) {
+            if (e.fatal || attempt >= 4) throw e;
+            await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        }
+    }
+}
+
+async function fetchRangeOnce(url, start, end) {
     const res = await net.fetch(url, { headers: { Range: `bytes=${start}-${end}` }, cache: 'no-store' });
     if (res.status !== 206) {
         try { await res.body?.cancel(); } catch { /* ignore */ }
-        throw new Error(`partial downloads not available (${res.status})`);
+        throw Object.assign(new Error(`partial downloads not available (${res.status})`), { fatal: true });
     }
-    return Buffer.from(await res.arrayBuffer());
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length !== end - start + 1) throw new Error('piece arrived incomplete');
+    return buf;
 }
 
 // Reads the zip's table of contents (central directory).
@@ -102,14 +116,14 @@ function matches(file, e) {
     return crcFile(file) === e.crc;
 }
 
-async function fetchEntry(url, e) {
+async function fetchEntry(url, e, zipSize) {
     // Local header (30 bytes + name + extra) then the data; the local extra
     // field can differ in length from the table's, so allow some slack.
     const slack = 1024;
-    let buf = await fetchRange(url, e.offset, e.offset + 30 + e.name.length + slack + e.compSize);
+    let buf = await fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + 30 + e.name.length + slack + e.compSize));
     if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error(`damaged entry ${e.name}`);
     const start = 30 + buf.readUInt16LE(26) + buf.readUInt16LE(28);
-    if (buf.length < start + e.compSize) buf = await fetchRange(url, e.offset, e.offset + start + e.compSize);
+    if (buf.length < start + e.compSize) buf = await fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + start + e.compSize - 1));
     const raw = buf.subarray(start, start + e.compSize);
     let data;
     if (e.method === 0) data = raw;
@@ -157,7 +171,7 @@ async function quickUpdate({ url, zipSize, staged, onProgress }) {
     async function worker() {
         while (queue.length) {
             const e = queue.shift();
-            write(path.join(staged, e.rel), e, await fetchEntry(url, e));
+            write(path.join(staged, e.rel), e, await fetchEntry(url, e, zipSize));
             done += e.compSize;
             onProgress(done, total);
         }

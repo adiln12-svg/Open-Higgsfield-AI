@@ -101,23 +101,41 @@ function currentBundle() {
     return bundle;
 }
 
+const RETRIES = 6;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Downloads the full zip. If the connection drops (it happens on big
+// downloads), it picks up where it stopped instead of starting over.
 async function download(url, dest, expected) {
-    const res = await net.fetch(url, { cache: 'no-store' });
-    if (!res.ok || !res.body) throw new Error(`download failed (${res.status})`);
-    const total = Number(res.headers.get('content-length')) || expected.size || 0;
     const hash = crypto.createHash('sha256');
     const out = fs.createWriteStream(dest);
     let got = 0;
+    let total = expected.size || 0;
     let lastPct = -1;
-    const reader = res.body.getReader();
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        hash.update(value);
-        got += value.length;
-        if (!out.write(value)) await new Promise((r) => out.once('drain', r));
-        const pct = total ? Math.min(99, Math.floor((got / total) * 100)) : 0;
-        if (pct !== lastPct) { lastPct = pct; setState({ status: 'downloading', version: latest.version, progress: pct, detail: total ? `${mb(got)} of ${mb(total)}` : '' }); }
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const res = await net.fetch(url, { cache: 'no-store', headers: got ? { Range: `bytes=${got}-` } : {} });
+            if (got && res.status !== 206) throw Object.assign(new Error(`could not resume the download (${res.status})`), { fatal: true });
+            if (!res.ok || !res.body) throw new Error(`download failed (${res.status})`);
+            if (!got) total = Number(res.headers.get('content-length')) || total;
+            const reader = res.body.getReader();
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                hash.update(value);
+                got += value.length;
+                if (!out.write(value)) await new Promise((r) => out.once('drain', r));
+                const pct = total ? Math.min(99, Math.floor((got / total) * 100)) : 0;
+                if (pct !== lastPct) { lastPct = pct; setState({ status: 'downloading', version: latest.version, progress: pct, detail: total ? `${mb(got)} of ${mb(total)}` : '' }); }
+            }
+            if (total && got < total) throw new Error(`connection closed early (${mb(got)} of ${mb(total)})`);
+            break;
+        } catch (e) {
+            if (e.fatal || attempt >= RETRIES) { out.destroy(); throw e; }
+            reportError('Updates', `Download interrupted, resuming: ${e.message}`, { got, total, attempt: attempt + 1 }, 'warning');
+            setState({ status: 'downloading', version: latest.version, progress: lastPct < 0 ? 0 : lastPct, detail: `Connection dropped — resuming from ${mb(got)}…` });
+            await sleep(1500 * (attempt + 1));
+        }
     }
     await new Promise((resolve, reject) => out.end((err) => (err ? reject(err) : resolve())));
     if (hash.digest('hex') !== expected.sha256) throw new Error('the download was damaged (fingerprint did not match). Please try again.');

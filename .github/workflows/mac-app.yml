@@ -1,0 +1,35 @@
+# Builds the Vantage Mac app and publishes it on the repository's Releases
+# page (release "mac-latest"), so it can be downloaded with a normal link.
+# Runs when the app changes on main, or by hand: Actions -> Build Mac app -> Run workflow.
+name: Build Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'electron/**', 'public/**', 'index.html', 'package.json', 'scripts/**', 'build/**', 'vite.config.*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx vite build
+      - run: npm run package:mac
+      - run: ./scripts/sign-and-zip-mac.sh
+      - name: Publish on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete mac-latest --yes --cleanup-tag || true
+          gh release create mac-latest \
+            release/Vantage-mac-Apple-Silicon.zip release/Vantage-mac-Intel.zip \
+            --title "Vantage for Mac" \
+            --notes "Download Vantage-mac-Apple-Silicon.zip for Macs with an Apple M chip (most since 2020), or Vantage-mac-Intel.zip for Intel Macs. Built from commit ${GITHUB_SHA::7}."

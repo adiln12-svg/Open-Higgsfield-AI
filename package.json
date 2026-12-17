@@ -15,48 +15,8 @@
     "setup": "npm install && npm run build:studio",
     "vite:dev": "vite",
     "vite:build": "vite build",
-    "electron:build": "vite build && electron-builder --mac",
-    "electron:build:win": "vite build && electron-builder --win",
-    "electron:build:all": "vite build && electron-builder --mac --win"
-  },
-  "build": {
-    "appId": "ai.higgsfield.open",
-    "productName": "Open Higgsfield AI",
-    "copyright": "Copyright © 2025",
-    "directories": {
-      "output": "release"
-    },
-    "afterPack": "./afterPack.js",
-    "files": [
-      "dist/**/*",
-      "electron/**/*"
-    ],
-    "mac": {
-      "category": "public.app-category.graphics-design",
-      "icon": "public/banner.png",
-      "gatekeeperAssess": false,
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ]
-    },
-    "win": {
-      "icon": "public/banner.png",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ]
-    }
+    "desktop": "vite build && electron .",
+    "package:mac": "node scripts/package-mac.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
@@ -70,6 +30,7 @@
     "studio": "*"
   },
   "devDependencies": {
+    "@electron/packager": "^18.4.4",
     "@eslint/eslintrc": "^3",
     "@tailwindcss/vite": "^4.1.18",
     "autoprefixer": "^10.4.24",
@@ -77,8 +38,10 @@
     "electron-builder": "^25.1.8",
     "eslint": "^9",
     "eslint-config-next": "^15.0.0",
+    "png2icons": "^2.0.1",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.18",
     "vite": "^5.4.0"
-  }
+  },
+  "main": "electron/main.cjs"
 }

@@ -115,7 +115,7 @@ function openPreview(item, { onRemoved }) {
             <div class="lib-preview__actions">
                 <button type="button" class="cta-generate" data-download>Download</button>
                 ${item.prompt ? '<button type="button" class="ghost-pill" data-copy>Copy prompt</button>' : ''}
-                <button type="button" class="ghost-pill" data-reuse>Use this prompt</button>
+                ${/lip/i.test(item.kind) ? '' : '<button type="button" class="ghost-pill" data-reuse>Use this prompt</button>'}
                 <button type="button" class="ghost-pill lib-danger" data-remove>Remove from library</button>
             </div>
         </div>`;
@@ -133,8 +133,10 @@ function openPreview(item, { onRemoved }) {
         try { await navigator.clipboard.writeText(item.prompt); copyBtn.textContent = 'Copied'; } catch { copyBtn.textContent = 'Could not copy'; }
         setTimeout(() => { copyBtn.textContent = 'Copy prompt'; }, 1500);
     };
-    overlay.querySelector('[data-reuse]').onclick = () => {
-        const studio = /lip/i.test(item.kind) ? 'lipsync' : /cinema/i.test(item.kind) ? 'cinema' : item.type === 'video' ? 'video' : 'image';
+    const reuseBtn = overlay.querySelector('[data-reuse]');
+    if (reuseBtn) reuseBtn.onclick = () => {
+        // Cinema Studio pictures reopen in the Image studio (Cinema has no free prompt box).
+        const studio = item.type === 'video' ? 'video' : 'image';
         setPrefill(studio, item.prompt, item.model);
         close();
         window.dispatchEvent(new CustomEvent('navigate', { detail: { page: studio } }));

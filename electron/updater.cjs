@@ -112,15 +112,23 @@ async function download(url, dest, expected) {
     let got = 0;
     let total = expected.size || 0;
     let lastPct = -1;
+    let stopTimer = () => {};
     for (let attempt = 0; ; attempt++) {
         try {
-            const res = await net.fetch(url, { cache: 'no-store', headers: got ? { Range: `bytes=${got}-` } : {} });
+            // A connection that goes quiet for 30s is dropped and resumed.
+            const ctl = new AbortController();
+            let timer;
+            const arm = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), 30000); };
+            arm();
+            stopTimer = () => clearTimeout(timer);
+            const res = await net.fetch(url, { cache: 'no-store', signal: ctl.signal, headers: got ? { Range: `bytes=${got}-` } : {} }).catch((e) => { throw ctl.signal.aborted ? new Error('connection stalled') : e; });
             if (got && res.status !== 206) throw Object.assign(new Error(`could not resume the download (${res.status})`), { fatal: true });
             if (!res.ok || !res.body) throw new Error(`download failed (${res.status})`);
             if (!got) total = Number(res.headers.get('content-length')) || total;
             const reader = res.body.getReader();
             for (;;) {
-                const { done, value } = await reader.read();
+                arm();
+                const { done, value } = await reader.read().catch((e) => { throw ctl.signal.aborted ? new Error('connection stalled') : e; });
                 if (done) break;
                 hash.update(value);
                 got += value.length;
@@ -128,9 +136,11 @@ async function download(url, dest, expected) {
                 const pct = total ? Math.min(99, Math.floor((got / total) * 100)) : 0;
                 if (pct !== lastPct) { lastPct = pct; setState({ status: 'downloading', version: latest.version, progress: pct, detail: total ? `${mb(got)} of ${mb(total)}` : '' }); }
             }
+            stopTimer();
             if (total && got < total) throw new Error(`connection closed early (${mb(got)} of ${mb(total)})`);
             break;
         } catch (e) {
+            stopTimer();
             if (e.fatal || attempt >= RETRIES) { out.destroy(); throw e; }
             reportError('Updates', `Download interrupted, resuming: ${e.message}`, { got, total, attempt: attempt + 1 }, 'warning');
             setState({ status: 'downloading', version: latest.version, progress: lastPct < 0 ? 0 : lastPct, detail: `Connection dropped — resuming from ${mb(got)}…` });
@@ -187,6 +197,7 @@ async function install() {
             await run('/usr/bin/ditto', [bundle, fresh]);
             quick = await quickUpdate({
                 url, zipSize: file.size, staged: fresh,
+                onStall: (why) => reportError('Updates', `Quick update: ${why}, retrying that piece`, null, 'warning'),
                 onProgress: (done, total) => setState({
                     status: 'downloading', version: latest.version,
                     progress: total ? Math.min(99, Math.floor((done / total) * 100)) : 99,

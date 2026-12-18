@@ -17,29 +17,67 @@ const { net } = require('electron');
 
 const TAIL_BYTES = 70000; // end-of-zip record plus room for a zip comment
 const PARALLEL = 4;
+// Big files are fetched in small pieces, so the progress keeps moving and a
+// stuck piece is retried on its own instead of the whole file.
+const PIECE = 256 * 1024;
+// If no data arrives for this long, the connection is treated as stuck:
+// it's dropped and the piece is asked for again (slow hotspots do this).
+const STALL_MS = 20000;
 const ROOT = 'Vantage.app/';
 
 // One piece of the zip; retried a few times if the connection drops.
+let onRetry = () => {};
+
 async function fetchRange(url, start, end) {
     for (let attempt = 0; ; attempt++) {
         try {
             return await fetchRangeOnce(url, start, end);
         } catch (e) {
-            if (e.fatal || attempt >= 4) throw e;
-            await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+            if (e.fatal || attempt >= 7) throw e;
+            onRetry(e.message);
+            await new Promise((r) => setTimeout(r, Math.min(8000, 1000 * (attempt + 1))));
         }
     }
 }
 
 async function fetchRangeOnce(url, start, end) {
-    const res = await net.fetch(url, { headers: { Range: `bytes=${start}-${end}` }, cache: 'no-store' });
-    if (res.status !== 206) {
-        try { await res.body?.cancel(); } catch { /* ignore */ }
-        throw Object.assign(new Error(`partial downloads not available (${res.status})`), { fatal: true });
+    const ctl = new AbortController();
+    let timer;
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => ctl.abort(), STALL_MS); };
+    arm();
+    try {
+        const res = await net.fetch(url, { headers: { Range: `bytes=${start}-${end}` }, cache: 'no-store', signal: ctl.signal });
+        if (res.status !== 206) {
+            try { await res.body?.cancel(); } catch { /* ignore */ }
+            throw Object.assign(new Error(`partial downloads not available (${res.status})`), { fatal: true });
+        }
+        const parts = [];
+        let got = 0;
+        const reader = res.body.getReader();
+        for (;;) {
+            arm();
+            const { done, value } = await reader.read();
+            if (done) break;
+            parts.push(Buffer.from(value));
+            got += value.length;
+        }
+        if (got !== end - start + 1) throw new Error('piece arrived incomplete');
+        return Buffer.concat(parts, got);
+    } catch (e) {
+        if (ctl.signal.aborted) throw new Error('connection stalled');
+        throw e;
+    } finally {
+        clearTimeout(timer);
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length !== end - start + 1) throw new Error('piece arrived incomplete');
-    return buf;
+}
+
+// Runs at most PARALLEL downloads at once, across all files.
+let active = 0;
+const waiting = [];
+async function limited(fn) {
+    if (active >= PARALLEL) await new Promise((r) => waiting.push(r));
+    active++;
+    try { return await fn(); } finally { active--; waiting.shift()?.(); }
 }
 
 // Reads the zip's table of contents (central directory).
@@ -116,15 +154,30 @@ function matches(file, e) {
     return crcFile(file) === e.crc;
 }
 
-async function fetchEntry(url, e, zipSize) {
+async function fetchEntry(url, e, zipSize, onBytes) {
     // Local header (30 bytes + name + extra) then the data; the local extra
     // field can differ in length from the table's, so allow some slack.
     const slack = 1024;
-    let buf = await fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + 30 + e.name.length + slack + e.compSize));
-    if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error(`damaged entry ${e.name}`);
-    const start = 30 + buf.readUInt16LE(26) + buf.readUInt16LE(28);
-    if (buf.length < start + e.compSize) buf = await fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + start + e.compSize - 1));
-    const raw = buf.subarray(start, start + e.compSize);
+    let raw;
+    if (e.compSize <= PIECE) {
+        const buf = await limited(() => fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + 30 + e.name.length + slack + e.compSize)));
+        if (buf.readUInt32LE(0) !== 0x04034b50) throw new Error(`damaged entry ${e.name}`);
+        const start = 30 + buf.readUInt16LE(26) + buf.readUInt16LE(28);
+        raw = buf.length >= start + e.compSize ? buf.subarray(start, start + e.compSize)
+            : (await limited(() => fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + start + e.compSize - 1)))).subarray(start);
+        onBytes(e.compSize);
+    } else {
+        // Big file: read its header, then its data in pieces, several at a time.
+        const head = await limited(() => fetchRange(url, e.offset, Math.min(zipSize - 1, e.offset + 30 + e.name.length + slack)));
+        if (head.readUInt32LE(0) !== 0x04034b50) throw new Error(`damaged entry ${e.name}`);
+        const dataStart = e.offset + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
+        const pieces = [];
+        for (let a = 0; a < e.compSize; a += PIECE) {
+            const b = Math.min(e.compSize, a + PIECE) - 1;
+            pieces.push(limited(() => fetchRange(url, dataStart + a, dataStart + b)).then((buf) => { onBytes(buf.length); return buf; }));
+        }
+        raw = Buffer.concat(await Promise.all(pieces), e.compSize);
+    }
     let data;
     if (e.method === 0) data = raw;
     else if (e.method === 8) data = zlib.inflateRawSync(raw);
@@ -159,7 +212,8 @@ function removeExtras(dir, keep, rel = '') {
  * made by the caller), downloading only what changed. Calls
  * onProgress(doneBytes, totalBytes). Returns the number of bytes downloaded.
  */
-async function quickUpdate({ url, zipSize, staged, onProgress }) {
+async function quickUpdate({ url, zipSize, staged, onProgress, onStall }) {
+    onRetry = onStall || (() => {});
     const entries = await readEntries(url, zipSize);
     const files = entries.filter((e) => !e.isDir && e.rel);
     const changed = files.filter((e) => !matches(path.join(staged, e.rel), e));
@@ -167,16 +221,10 @@ async function quickUpdate({ url, zipSize, staged, onProgress }) {
     let done = 0;
     onProgress(0, total);
 
-    const queue = changed.slice();
-    async function worker() {
-        while (queue.length) {
-            const e = queue.shift();
-            write(path.join(staged, e.rel), e, await fetchEntry(url, e, zipSize));
-            done += e.compSize;
-            onProgress(done, total);
-        }
-    }
-    await Promise.all(Array.from({ length: PARALLEL }, worker));
+    const onBytes = (n) => { done += n; onProgress(Math.min(done, total), total); };
+    await Promise.all(changed.map(async (e) => {
+        write(path.join(staged, e.rel), e, await fetchEntry(url, e, zipSize, onBytes));
+    }));
 
     // Keep exactly what the new version contains (and the folders above it).
     const keep = new Set();

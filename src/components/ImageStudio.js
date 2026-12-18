@@ -15,6 +15,8 @@ import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { getKieKey } from '../lib/guest.js';
 import { askForModel, takePrefill } from '../lib/chooseModel.js';
+import { createMoodboardControl } from './MoodboardControl.js';
+import { boardImageUrls, moodboardPrompt, thumbUrl } from '../lib/moodboards.js';
 
 function createInlineInstructions(type) {
     const el = document.createElement('div');
@@ -100,20 +102,14 @@ export function ImageStudio() {
         anchorContainer: container,
         onSelect: ({ url, urls }) => {
             uploadedImageUrls = urls || [url];
-            if (!imageMode) {
-                imageMode = true;
-                // Stay on the model you picked: switch to its edit version (none picked: still none).
-                applyModel(editModelFor(selectedModel));
-            }
+            syncImageMode();
             textarea.placeholder = uploadedImageUrls.length > 1
                 ? `${uploadedImageUrls.length} images selected — describe the transformation (optional)`
                 : 'Describe how to transform this image (optional)';
         },
         onClear: () => {
             uploadedImageUrls = [];
-            imageMode = false;
-            applyModel(textModelFor(selectedModel));
-            picker.setMaxImages(1);
+            syncImageMode();
             textarea.placeholder = 'Describe the image you want to create';
         }
     });
@@ -134,9 +130,13 @@ export function ImageStudio() {
     bar.appendChild(topRow);
 
     // Labels for uploaded images, in the order they were added
-    const refChips = createRefChips(() => imageMode
-        ? picker.getSelectedEntries().map((e, i) => ({ label: `@image${i + 1}`, thumb: e.thumbnail, kind: 'image' }))
-        : [], textarea);
+    const refChips = createRefChips(() => {
+        if (!imageMode) return [];
+        const own = picker.getSelectedEntries().map((e, i) => ({ label: `@image${i + 1}`, thumb: e.thumbnail, kind: 'image' }));
+        const board = mood.getBoard();
+        const n = moodboardRoom(own.length);
+        return own.concat((board?.images || []).slice(0, n).map((im, i) => ({ label: `@image${own.length + i + 1}`, thumb: thumbUrl(im), kind: 'image', name: `Moodboard: ${board.name}` })));
+    }, textarea);
     bar.appendChild(refChips.el);
 
     // Bottom Row: Controls
@@ -144,7 +144,7 @@ export function ImageStudio() {
     bottomRow.className = 'flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 px-2 pt-4 border-t border-white/5';
 
     const controlsLeft = document.createElement('div');
-    controlsLeft.className = 'flex items-center gap-1.5 md:gap-2.5 relative overflow-x-auto no-scrollbar pb-1 md:pb-0';
+    controlsLeft.className = 'flex flex-wrap items-center gap-1.5 md:gap-2.5 relative pb-1 md:pb-0';
 
     const createControlBtn = (icon, label, id, tooltip) => {
         const btn = document.createElement('button');
@@ -176,6 +176,30 @@ export function ImageStudio() {
     controlsLeft.appendChild(modelBtn);
     controlsLeft.appendChild(arBtn);
     controlsLeft.appendChild(qualityBtn);
+
+    // Moodboard (optional): its pictures are sent as look-and-feel references.
+    // Picking one works like adding pictures: the model switches to its edit version.
+    const mood = createMoodboardControl({ onChange: () => syncImageMode() });
+    controlsLeft.appendChild(mood.el);
+    // Pictures go in edit mode when you've added your own or chosen a moodboard with pictures.
+    function syncImageMode() {
+        const want = uploadedImageUrls.length > 0 || (mood.getBoard()?.images.length || 0) > 0;
+        if (want && !imageMode) {
+            imageMode = true;
+            // Stay on the model you picked: switch to its edit version (none picked: still none).
+            applyModel(editModelFor(selectedModel));
+        } else if (!want && imageMode) {
+            imageMode = false;
+            applyModel(textModelFor(selectedModel));
+            picker.setMaxImages(1);
+        }
+    }
+    // How many moodboard pictures fit after your own (each model has a limit).
+    function moodboardRoom(ownCount) {
+        const board = mood.getBoard();
+        if (!board || !imageMode || !selectedModel) return 0;
+        return Math.min(board.images.length, Math.max(0, getMaxImagesForI2IModel(selectedModel) - ownCount));
+    }
 
     // Shows a model's settings (shape, size), or hides them while no model is chosen.
     function applyModel(m) {
@@ -228,7 +252,7 @@ export function ImageStudio() {
     const costLine = createCostLine(() => !selectedModel ? { unknown: 'Cost: choose a model to see it' } : estimateImage({
         kieModel: selectedModel,
         size: getLabel('quality-btn-label'),
-        inputCount: imageMode ? uploadedImageUrls.length : 0,
+        inputCount: imageMode ? uploadedImageUrls.length + moodboardRoom(uploadedImageUrls.length) : 0,
     }));
     bar.appendChild(costLine.el);
     promptWrapper.appendChild(bar);
@@ -1029,9 +1053,9 @@ export function ImageStudio() {
         picker.reset();
         uploadedImageUrls = [];
         picker.setMaxImages(1);
-        // Back to text-to-image, keeping the model you chose (its text version)
-        imageMode = false;
-        applyModel(textModelFor(selectedModel));
+        // Back to text-to-image, keeping the model you chose (its text version),
+        // unless a moodboard is still chosen.
+        syncImageMode();
         textarea.placeholder = 'Describe the image you want to create';
         textarea.focus();
     };
@@ -1045,11 +1069,19 @@ export function ImageStudio() {
         // Use exactly the images shown in the picker (and their labels), even if "Done" wasn't clicked
         if (imageMode) { const current = picker.getSelectedUrls(); if (current.length) uploadedImageUrls = current; }
         // @image1 labels: check they exist, then reword for this model
-        const labelProblem = checkRefLabels(typed, imageMode ? uploadedImageUrls.length : 0, 0);
+        const board = mood.getBoard();
+        const ownCount = imageMode ? uploadedImageUrls.length : 0;
+        const boardCount = moodboardRoom(ownCount);
+        if (imageMode && boardCount && !ownCount && i2iModels.find(m => m.id === selectedModel)?.images?.single) {
+            alert(`${selectedModelName} changes a picture you add, so it needs your own picture first (the moodboard is then used as the style reference).\n\nAdd the picture to change, or choose another model to use the moodboard on its own.`);
+            return;
+        }
+        const labelProblem = checkRefLabels(typed, ownCount + boardCount, 0);
         if (labelProblem) { alert(labelProblem); return; }
-        const prompt = translateRefLabels(typed, selectedModel);
+        const addon = moodboardPrompt(board, ownCount + 1, boardCount);
+        const prompt = translateRefLabels([typed, addon].filter(Boolean).join('\n\n'), selectedModel);
         if (imageMode) {
-            if (uploadedImageUrls.length === 0) {
+            if (ownCount + boardCount === 0) {
                 alert('Please upload a reference image first.');
                 return;
             }
@@ -1079,10 +1111,13 @@ export function ImageStudio() {
             let res;
             const qualityLabel = getLabel('quality-btn-label');
             if (imageMode) {
+                const boardUrls = boardCount ? await boardImageUrls(board.id, boardCount, (t) => { generateBtn.innerHTML = `<span class="animate-spin inline-block mr-2 text-black">◌</span> ${t}`; }) : [];
+                if (boardCount) generateBtn.innerHTML = `<span class="animate-spin inline-block mr-2 text-black">◌</span> Generating...`;
+                const images = [...uploadedImageUrls.slice(0, ownCount), ...boardUrls];
                 const genParams = {
                     model: selectedModel,
-                    images_list: uploadedImageUrls,
-                    image_url: uploadedImageUrls[0], // backward compat for single-image models
+                    images_list: images,
+                    image_url: images[0], // backward compat for single-image models
                     aspect_ratio: selectedAr,
                     onRequestId: (rid) => {
                         capturedRequestId = rid;

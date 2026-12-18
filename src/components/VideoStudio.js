@@ -8,6 +8,8 @@ import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pending
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
 import { createRefChips, translateRefLabels, checkRefLabels } from '../lib/refLabels.js';
 import { askForModel, takePrefill } from '../lib/chooseModel.js';
+import { createMoodboardControl } from './MoodboardControl.js';
+import { boardImageUrls, moodboardPrompt, thumbUrl } from '../lib/moodboards.js';
 import { createCostLine, estimateVideo, videoSeconds, creditsUsed, refreshBalance } from '../lib/credits.js';
 import { getKieKey } from '../lib/guest.js';
 
@@ -48,10 +50,23 @@ export function VideoStudio() {
     let uploadedVideoSeconds = null; // length of the uploaded reference video
     let uploadedVideoName = '';
 
+    // A moodboard with pictures counts as reference images (References tab).
+    let mood = null;
+    const boardImageCount = () => mood?.getBoard()?.images.length || 0;
     const getCurrentModels = () => videoTab === 'frames' ? i2vModels
         : v2vMode ? v2vModels
-        : refImageUrls.length ? refModels
+        : (refImageUrls.length || boardImageCount()) ? refModels
         : t2vModels;
+    // How many moodboard pictures fit after your own reference pictures.
+    // Start & End Frame: none (the pictures there are the frames); its style notes still apply.
+    const moodboardRoom = (ownCount) => {
+        const n = boardImageCount();
+        if (!n || videoTab !== 'refs') return 0;
+        const m = getCurrentModels().find(x => x.id === selectedModel);
+        if (!m) return 0;
+        const max = m.imageMax || m.refs?.max || (v2vMode ? 9 : 0);
+        return Math.min(n, Math.max(0, max - ownCount));
+    };
     const getCurrentAspectRatios = (id) => imageMode ? getAspectRatiosForI2VModel(id) : getAspectRatiosForVideoModel(id);
     const getCurrentDurations = (id) => imageMode ? getDurationsForI2VModel(id) : getDurationsForModel(id);
     const getCurrentResolutions = (id) => imageMode ? getResolutionsForI2VModel(id) : getResolutionsForVideoModel(id);
@@ -272,6 +287,9 @@ export function VideoStudio() {
     const refChips = createRefChips(() => {
         if (videoTab !== 'refs') return [];
         const items = refPicker.getSelectedEntries().map((e, i) => ({ label: `@image${i + 1}`, thumb: e.thumbnail, kind: 'image' }));
+        const board = mood?.getBoard();
+        const own = items.length;
+        (board?.images || []).slice(0, moodboardRoom(own)).forEach((im, i) => items.push({ label: `@image${own + i + 1}`, thumb: thumbUrl(im), kind: 'image', name: `Moodboard: ${board.name}` }));
         if (v2vMode && uploadedVideoUrl) items.push({ label: '@video1', kind: 'video', name: uploadedVideoName });
         return items;
     }, textarea);
@@ -370,7 +388,7 @@ export function VideoStudio() {
     bottomRow.className = 'flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 px-2 pt-4 border-t border-white/5';
 
     const controlsLeft = document.createElement('div');
-    controlsLeft.className = 'flex items-center gap-1.5 md:gap-2.5 relative overflow-x-auto no-scrollbar pb-1 md:pb-0';
+    controlsLeft.className = 'flex flex-wrap items-center gap-1.5 md:gap-2.5 relative pb-1 md:pb-0';
 
     const createControlBtn = (icon, label, id, tooltip) => {
         const btn = document.createElement('button');
@@ -416,6 +434,9 @@ export function VideoStudio() {
     controlsLeft.appendChild(durationBtn);
     controlsLeft.appendChild(resolutionBtn);
     controlsLeft.appendChild(qualityBtn);
+    // Moodboard (optional): look-and-feel reference pictures and style notes.
+    mood = createMoodboardControl({ id: 'v-moodboard-btn', onChange: () => chooseModelForState() });
+    controlsLeft.appendChild(mood.el);
     
     // Advanced options toggle button
     const advancedBtn = createControlBtn(`
@@ -1051,9 +1072,20 @@ export function VideoStudio() {
         // @image1 / @video1 labels: check they exist, then reword for this model
         const refImageCount = videoTab === 'refs' ? refPicker.getSelectedUrls().length : 0;
         const refVideoCount = videoTab === 'refs' && v2vMode && uploadedVideoUrl ? 1 : 0;
-        const labelProblem = checkRefLabels(typed, refImageCount, refVideoCount);
+        const board = mood.getBoard();
+        const boardCount = moodboardRoom(refImageCount);
+        const labelProblem = checkRefLabels(typed, refImageCount + boardCount, refVideoCount);
         if (labelProblem) { alert(labelProblem); return; }
-        const prompt = translateRefLabels(typed, v2vMode ? model?.kieModel : (model?.refs?.kieModel || model?.id));
+        const addon = moodboardPrompt(board, refImageCount + 1, boardCount);
+        const prompt = translateRefLabels([typed, addon].filter(Boolean).join('\n\n'), v2vMode ? model?.kieModel : (model?.refs?.kieModel || model?.id));
+        // Moodboard pictures are uploaded to Kie.ai (again, if their last upload expired) when needed.
+        let boardUrls = null;
+        const getBoardUrls = async () => {
+            if (boardUrls) return boardUrls;
+            boardUrls = boardCount ? await boardImageUrls(board.id, boardCount, (t) => { generateBtn.innerHTML = `<span class="animate-spin inline-block mr-2 text-black">◌</span> ${t}`; }) : [];
+            if (boardCount) generateBtn.innerHTML = `<span class="animate-spin inline-block mr-2 text-black">◌</span> Generating...`;
+            return boardUrls;
+        };
         const isExtendMode = model?.requiresRequestId;
 
         if (v2vMode) {
@@ -1104,7 +1136,7 @@ export function VideoStudio() {
 
         try {
             if (v2vMode) {
-                const v2vParams = { model: selectedModel, video_url: uploadedVideoUrl, prompt, onRequestId, image_urls: refPicker.getSelectedUrls() };
+                const v2vParams = { model: selectedModel, video_url: uploadedVideoUrl, prompt, onRequestId, image_urls: [...refPicker.getSelectedUrls(), ...await getBoardUrls()] };
                 if (getCurrentAspectRatios(selectedModel).length > 0) v2vParams.aspect_ratio = selectedAr;
                 if (getCurrentDurations(selectedModel).length > 0) v2vParams.duration = selectedDuration;
                 if (getCurrentResolutions(selectedModel).length > 0) v2vParams.resolution = selectedResolution;
@@ -1186,7 +1218,7 @@ export function VideoStudio() {
             if (selectedQuality) params.quality = selectedQuality;
             if (selectedMode) params.mode = selectedMode;
 
-            const refs = videoTab === 'refs' ? refPicker.getSelectedUrls() : [];
+            const refs = videoTab === 'refs' ? [...refPicker.getSelectedUrls(), ...await getBoardUrls()] : [];
             if (refs.length && !model?.refs) {
                 throw new Error(`${selectedModelName} can't use reference images — pick another model`);
             }

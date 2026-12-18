@@ -5,6 +5,12 @@ import { CameraControls } from './CameraControls.js';
 import { buildNanoBananaPrompt, CAMERA_MAP, LENS_MAP, FOCAL_PERSPECTIVE, APERTURE_EFFECT } from '../lib/promptUtils.js';
 import { AuthModal } from './AuthModal.js';
 import { getKieKey } from '../lib/guest.js';
+import { createMoodboardControl } from './MoodboardControl.js';
+import { boardImageUrls, moodboardPrompt } from '../lib/moodboards.js';
+import { translateRefLabels } from '../lib/refLabels.js';
+
+// Nano Banana Pro takes up to 8 reference pictures.
+const CINEMA_MAX_REFS = 8;
 
 export function CinemaStudio() {
     const container = document.createElement('div');
@@ -180,6 +186,11 @@ export function CinemaStudio() {
         createDropdown(['1K', '2K', '4K'], resBtn.dataset.value, (val) => { updateResBtn(val); }, resBtn);
     };
     settingsToolbar.appendChild(resBtn);
+
+    // Moodboard (optional): look-and-feel reference pictures and style notes.
+    const mood = createMoodboardControl({ id: 'c-moodboard-btn' });
+    mood.el.classList.add('is-compact');
+    settingsToolbar.appendChild(mood.el);
     
     // Camera Builder Toggle Button
     const cameraBuilderBtn = document.createElement('button');
@@ -554,9 +565,15 @@ export function CinemaStudio() {
         );
 
         try {
+            const board = mood.getBoard();
+            const boardCount = Math.min(board?.images.length || 0, CINEMA_MAX_REFS);
+            const refs = boardCount ? await boardImageUrls(board.id, boardCount, (t) => { generateBtn.innerHTML = t.toUpperCase(); }) : [];
+            if (boardCount) generateBtn.innerHTML = 'SHOOTING...';
+            const addon = moodboardPrompt(board, 1, boardCount);
             const res = await kie.generateImage({
                 model: 'nano-banana-pro',
-                prompt: finalPrompt,
+                prompt: addon ? translateRefLabels(`${finalPrompt}\n\n${addon}`, 'nano-banana-pro') : finalPrompt,
+                ...(refs.length ? { images_list: refs, image_url: refs[0] } : {}),
                 aspect_ratio: currentSettings.aspect_ratio,
                 resolution: (resBtn.dataset.value || '1k').toLowerCase(),
                 negative_prompt: "blurry, low quality, distortion, bad composition"

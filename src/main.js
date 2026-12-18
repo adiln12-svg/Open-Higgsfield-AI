@@ -31,6 +31,7 @@ const PAGES = {
   image: () => Promise.resolve(ImageStudio),
   video: () => import('./components/VideoStudio.js').then(m => m.VideoStudio),
   library: () => import('./components/LibraryPage.js').then(m => m.LibraryPage),
+  moodboards: () => import('./components/MoodboardsPage.js').then(m => m.MoodboardsPage),
   cinema: () => import('./components/CinemaStudio.js').then(m => m.CinemaStudio),
   lipsync: () => import('./components/LipSyncStudio.js').then(m => m.LipSyncStudio),
   logs: () => import('./components/LogsPage.js').then(m => m.LogsPage),

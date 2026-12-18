@@ -1,6 +1,7 @@
 // Logs: every generation (like kie.ai's Logs page) and every error, kept on
 // this computer. Click a row for the full details; Export saves everything
 // as one file that can be sent along when something needs fixing.
+import { modelName } from '../lib/library.js';
 import { getLogs, onLogsChange, clearLogs } from '../lib/logs.js';
 
 const PAGE_SIZE = 200;
@@ -53,7 +54,7 @@ function activityDetail(e) {
     return `
         <div class="log-detail">
             <div class="log-kv"><span>Task ID</span><code>${esc(e.taskId || '—')}</code>${e.taskId ? `<button type="button" class="log-copy" data-copy="${esc(e.taskId)}">Copy</button>` : ''}</div>
-            <div class="log-kv"><span>Model</span><code>${esc(e.model || '—')}</code></div>
+            <div class="log-kv"><span>Model</span><code>${e.model ? `${esc(modelName(e.model))} (${esc(e.model)})` : '—'}</code></div>
             <div class="log-kv"><span>Started</span><code>${esc(new Date(e.time).toLocaleString())}</code></div>
             ${e.kieSeconds != null ? `<div class="log-kv"><span>Kie.ai processing</span><code>${duration(e.kieSeconds)}</code></div>` : ''}
             ${links ? `<div class="log-kv"><span>Results</span><div class="log-links">${links}</div></div>` : ''}
@@ -113,7 +114,7 @@ export function LogsPage() {
         }
         if (!ui.q) return true;
         const hay = ui.tab === 'activity'
-            ? [e.prompt, e.model, e.kind, e.taskId, e.error, e.status].join(' ')
+            ? [e.prompt, e.model, e.model && modelName(e.model), e.kind, e.taskId, e.error, e.status].join(' ')
             : [e.message, e.source, JSON.stringify(e.detail || '')].join(' ');
         return hay.toLowerCase().includes(ui.q.toLowerCase());
     }
@@ -163,7 +164,7 @@ export function LogsPage() {
                     <div class="log-row is-activity" data-toggle="${e.id}">
                         ${thumb(e)}
                         <span class="log-time"><b>${esc(t.time)}</b>${esc(t.day)}</span>
-                        <span class="log-model"><b>${esc(e.kind)}</b>${esc(e.model)}</span>
+                        <span class="log-model"><b>${esc(e.kind)}</b>${esc(e.model ? modelName(e.model) : '')}</span>
                         <span class="log-prompt">${esc(e.prompt || (e.error ? e.error : '—'))}</span>
                         <span>${statusPill(e.status)}</span>
                         <span class="log-num">${e.credits != null ? esc(e.credits) : '—'}</span>

@@ -14,6 +14,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { setupUpdater, checkForUpdates } = require('./updater.cjs');
 const { setupLogFiles, reportError } = require('./logfiles.cjs');
+const { setupLibrary, serveLibraryFile } = require('./library.cjs');
 
 // Anything that goes wrong in the app itself ends up in the Errors log.
 process.on('uncaughtException', (e) => reportError('Mac app', e.message, { stack: e.stack }));
@@ -58,7 +59,8 @@ async function downloadMedia(url) {
         return new Response(`Could not fetch media: ${e.message}`, { status: 502 });
     }
     if (!upstream.ok || !upstream.body) {
-        reportError('Media download', `Result file fetch failed (${upstream.status})`, { url: source.toString() });
+        // 403/404/410: kie.ai has deleted an old file; expected, not an error.
+        if (![403, 404, 410].includes(upstream.status)) reportError('Media download', `Result file fetch failed (${upstream.status})`, { url: source.toString() });
         return new Response(`Media fetch failed (${upstream.status})`, { status: 502 });
     }
     const type = upstream.headers.get('content-type') || 'application/octet-stream';
@@ -86,6 +88,7 @@ function registerAppProtocol() {
         const url = new URL(request.url);
         if (url.host !== HOST) return new Response('Not found', { status: 404 });
         if (url.pathname === '/download-media') return downloadMedia(url);
+        if (url.pathname.startsWith('/library-file/')) return serveLibraryFile(url.pathname.slice('/library-file/'.length), request);
         // Website-only endpoints: the lock and the old content-factory backend.
         if (url.pathname === '/__lock-status' || url.pathname.startsWith('/.netlify/')) return new Response('Not found', { status: 404 });
         if (url.pathname === '/__lock') return Response.redirect(`${ORIGIN}/`, 303);
@@ -174,6 +177,7 @@ app.whenReady().then(() => {
     buildMenu();
     createWindow();
     setupLogFiles({ getWindow: () => mainWindow, origin: ORIGIN });
+    setupLibrary({ origin: ORIGIN, report: reportError });
     setupUpdater({ getWindow: () => mainWindow, origin: ORIGIN });
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });

@@ -16,6 +16,8 @@ function resultUrls(data) {
 
 // Records a finished job in the Activity log (and a failed one in Errors too).
 function logDone(id, data) {
+    // Mac app: keep a copy of the result in the library (Kie.ai deletes its files after a while).
+    import('./library.js').then(({ keepCopies }) => keepCopies(resultUrls(data))).catch(() => {});
     const credits = Number(data?.creditsConsumed);
     updateActivity(id, {
         status: 'success',

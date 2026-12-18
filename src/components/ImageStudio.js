@@ -14,7 +14,7 @@ import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { getKieKey } from '../lib/guest.js';
-import { askForModel } from '../lib/chooseModel.js';
+import { askForModel, takePrefill } from '../lib/chooseModel.js';
 
 function createInlineInstructions(type) {
     const el = document.createElement('div');
@@ -1145,6 +1145,16 @@ export function ImageStudio() {
             if (!hadError) generateBtn.innerHTML = `Generate<span class="cta-arrow">↗</span>`;
         }
     };
+
+    // Opened from the Library with "Use this prompt"
+    const prefill = takePrefill('image');
+    if (prefill) {
+        textarea.value = prefill.prompt;
+        const same = (x) => x.id === prefill.model || x.slug === prefill.model;
+        const edit = i2iModels.find(same);
+        const m = t2iModels.find(same) || (edit ? textModelFor(edit.id) : null);
+        if (m) applyModel(m);
+    }
 
     return container;
 }

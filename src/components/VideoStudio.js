@@ -7,7 +7,7 @@ import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
 import { createRefChips, translateRefLabels, checkRefLabels } from '../lib/refLabels.js';
-import { askForModel } from '../lib/chooseModel.js';
+import { askForModel, takePrefill } from '../lib/chooseModel.js';
 import { createCostLine, estimateVideo, videoSeconds, creditsUsed, refreshBalance } from '../lib/credits.js';
 import { getKieKey } from '../lib/guest.js';
 
@@ -1242,6 +1242,15 @@ export function VideoStudio() {
             if (!hadError) generateBtn.innerHTML = `Generate<span class="cta-arrow">↗</span>`;
         }
     };
+
+    // Opened from the Library with "Use this prompt"
+    const prefill = takePrefill('video');
+    if (prefill) {
+        textarea.value = prefill.prompt;
+        const all = [...t2vModels, ...refModels, ...v2vModels];
+        const hit = all.find(x => x.id === prefill.model) || all.find(x => kieIdOf(x.id) === prefill.model || x.imageModel === prefill.model);
+        if (hit) { selectedModel = hit.id; chooseModelForState(); }
+    }
 
     return container;
 }

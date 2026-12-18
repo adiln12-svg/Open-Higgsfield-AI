@@ -18,3 +18,18 @@ export function askForModel(modelBtn) {
     // Open the model menu (its own click handler toggles it).
     if (modelBtn) setTimeout(() => modelBtn.click(), 0);
 }
+
+// "Use this prompt" from the Library: the studio opens with the prompt typed
+// in and the same model chosen.
+const PREFILL_KEY = 'vantage_prefill';
+export function setPrefill(studio, prompt, model) {
+    try { sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ studio, prompt: prompt || '', model: model || '' })); } catch { /* ignore */ }
+}
+export function takePrefill(studio) {
+    try {
+        const v = JSON.parse(sessionStorage.getItem(PREFILL_KEY) || 'null');
+        if (!v || v.studio !== studio) return null;
+        sessionStorage.removeItem(PREFILL_KEY);
+        return v;
+    } catch { return null; }
+}

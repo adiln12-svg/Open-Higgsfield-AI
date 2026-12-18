@@ -5,7 +5,7 @@ import { createCostLine, estimateImage, creditsUsed, refreshBalance } from '../l
 import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
 import {
     t2iModels, getAspectRatiosForModel, getResolutionsForModel, getQualityFieldForModel,
-    i2iModels, getAspectRatiosForI2IModel, getResolutionsForI2IModel, getQualityFieldForI2IModel,
+    i2iModels, editModelFor, textModelFor, getAspectRatiosForI2IModel, getResolutionsForI2IModel, getQualityFieldForI2IModel,
     getMaxImagesForI2IModel
 } from '../lib/models.js';
 import { ENHANCE_TAGS, QUICK_PROMPTS } from '../lib/promptUtils.js';
@@ -76,7 +76,7 @@ export function ImageStudio() {
     // ==========================================
     const hero = document.createElement('div');
     hero.className = 'flex flex-col items-center mb-10 md:mb-20 animate-fade-in-up transition-all duration-700';
-    hero.innerHTML = editorialHero({ eyebrow: 'Image Studio', title: 'Turn ideas into <span class="serif-i">images</span>', sub: 'Create from a few words, or upload your own photos and edit them — GPT Image 2.6, Seedream 5.5, Nano Banana 3 and Kling Image 4.0.' });
+    hero.innerHTML = editorialHero({ eyebrow: 'Image Studio', title: 'Turn ideas into <span class="serif-i">images</span>', sub: 'Create from a few words, or upload your own photos and edit them — GPT Image 2.6, Seedream 5.5, Nano Banana 3, Ideogram 4.6 and Kling Image 4.0.' });
     container.appendChild(hero);
 
     // ==========================================
@@ -100,8 +100,10 @@ export function ImageStudio() {
             uploadedImageUrls = urls || [url];
             if (!imageMode) {
                 imageMode = true;
-                selectedModel = i2iModels[0].id;
-                selectedModelName = i2iModels[0].name;
+                // Stay on the model you picked: switch to its edit version.
+                const edit = editModelFor(selectedModel);
+                selectedModel = edit.id;
+                selectedModelName = edit.name;
                 selectedAr = getAspectRatiosForI2IModel(selectedModel)[0];
                 setLabel('model-btn-label', selectedModelName);
                 setLabel('ar-btn-label', selectedAr);
@@ -117,8 +119,9 @@ export function ImageStudio() {
         onClear: () => {
             uploadedImageUrls = [];
             imageMode = false;
-            selectedModel = t2iModels[0].id;
-            selectedModelName = t2iModels[0].name;
+            const text = textModelFor(selectedModel);
+            selectedModel = text.id;
+            selectedModelName = text.name;
             selectedAr = getAspectRatiosForModel(selectedModel)[0];
             setLabel('model-btn-label', selectedModelName);
             setLabel('ar-btn-label', selectedAr);

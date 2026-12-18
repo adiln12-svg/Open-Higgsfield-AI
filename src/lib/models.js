@@ -649,6 +649,8 @@ export const t2vModels = [
 // images.single for a single first-frame URL). Field values come from the
 // OpenAPI specs on docs.kie.ai/market.
 const VIDEO_ASPECTS = ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'];
+// Ideogram takes a pixel size, not a ratio; src/lib/kie.js turns ratio + 2K/4K into one.
+const IDEOGRAM_ASPECTS = ['1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '21:9'];
 const newImageModels = [
   { id: 'seedream/5-5-text-to-image', label: 'Seedream 5.5', kind: 'image', api: 'jobs', direct: true,
     blurb: 'ByteDance Seedream 5.5. Text-to-image up to 3K.',
@@ -658,6 +660,9 @@ const newImageModels = [
     blurb: 'Google Nano Banana 3. Text-to-image up to 8K.',
     aspects: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1', '1:8', '8:1'],
     resolutions: ['1K', '2K', '4K', '8K'], resolutionDefault: '1K' },
+  { id: 'ideogram/v4-6-dev-text-to-image', label: 'Ideogram 4.6', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Ideogram 4.6 Dev. Great with words and lettering in images. 2K or 4K.',
+    sizeMode: 'ideogram', aspects: IDEOGRAM_ASPECTS, resolutions: ['2K', '4K'], resolutionDefault: '2K' },
   { id: 'kling-4-0/image', label: 'Kling Image 4.0', kind: 'image', api: 'jobs', direct: true,
     blurb: 'Kling Image 4.0. Text-to-image, 2K to 8K.',
     aspects: ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'],
@@ -674,6 +679,11 @@ const newEditModels = [
     images: { param: 'image_input', max: 14, required: false },
     aspects: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'],
     resolutions: ['1K', '2K', '4K', '8K'], resolutionDefault: '1K' },
+  { id: 'ideogram/v4-6-dev-edit', label: 'Ideogram 4.6 Edit', kind: 'image', api: 'jobs', direct: true,
+    blurb: 'Ideogram 4.6 Dev editing: your image plus up to 4 reference images.',
+    // First image is the one edited (image_url); any others are references.
+    images: { param: 'image_url', single: true, extraParam: 'reference_image_urls', max: 5, required: true },
+    sizeMode: 'ideogram', aspects: ['auto', ...IDEOGRAM_ASPECTS], resolutions: ['2K', '4K'], resolutionDefault: '2K' },
   { id: 'kling-4-0/image', label: 'Kling Image 4.0 Edit', kind: 'image', api: 'jobs', direct: true,
     blurb: 'Kling Image 4.0 with up to 10 reference images.',
     images: { param: 'image_urls', max: 10, required: false },
@@ -681,6 +691,13 @@ const newEditModels = [
     resolutions: ['2k', '4k', '8k'], resolutionDefault: '2k' },
 ];
 const newVideoModels = [
+  { id: 'kling-4.5-preview/text-to-video', label: 'Kling 4.5 Preview', kind: 'video', api: 'jobs', direct: true,
+    blurb: 'Newest Kling (preview). 3–45s at 480p or 1080p, with sound. Text, or start and end frames.',
+    // With a start frame the request goes to Kling 4.5's image-to-video model, which has no aspect ratio.
+    imageModel: 'kling-4.5-preview/image-to-video', imageDropsAspect: true,
+    images: { param: 'first_frame_url', max: 1, required: false, single: true },
+    aspects: ['auto', ...VIDEO_ASPECTS], resolutions: ['480p', '1080p'], resolutionDefault: '1080p',
+    durations: [3, 5, 8, 10, 15, 20, 30, 45], durationDefault: 5, hasDuration: true },
   { id: 'happywan/video', label: 'HappyWan', kind: 'video', api: 'jobs', direct: true,
     blurb: 'HappyWan video, up to 45s at 1080p, with audio. Text or start image.',
     images: { param: 'first_frame_url', max: 1, required: false, single: true },
@@ -968,10 +985,11 @@ const KEEP_IMAGE = new Set([
   'gpt-image-2-6/flare-text-to-image', 'gpt-image-2-6/sunburst-text-to-image', 'gpt-image-2-6/economy-text-to-image',
   'gpt-image-2-6/flare-image-to-image', 'gpt-image-2-6/sunburst-image-to-image', 'gpt-image-2-6/economy-image-to-image',
   'seedream/5-5-text-to-image', 'seedream/5-5-image-to-image', 'nano-banana-3', 'kling-4-0/image',
+  'ideogram/v4-6-dev-text-to-image', 'ideogram/v4-6-dev-edit',
 ]);
 const KEEP_VIDEO = new Set([
   'bytedance/seedance-2-5', 'bytedance/seedance-2-5-flash', 'happywan/video', 'happywan/video-prime',
-  'kling-4.0/keyframe-to-video', 'kling-4.0/flash-keyframe-to-video',
+  'kling-4.0/keyframe-to-video', 'kling-4.0/flash-keyframe-to-video', 'kling-4.5-preview/text-to-video',
 ]);
 const keepOnly = (list, keep) => { const k = list.filter(m => keep.has(m.id)); list.splice(0, list.length, ...k); };
 keepOnly(t2iModels, KEEP_IMAGE);
@@ -989,6 +1007,8 @@ const REF_SETTINGS = {
   'happywan/video-prime': { refs: { max: 50, param: 'reference_image_urls', taskField: 'reference_task_type' }, lastFrame: true },
   'kling-4.0/keyframe-to-video': { refs: { max: 10, param: 'image_urls', kieModel: 'kling-4.0/reference-to-video', kling: true }, lastFrame: true },
   'kling-4.0/flash-keyframe-to-video': { refs: { max: 10, param: 'image_urls', kieModel: 'kling-4.0/flash-reference-to-video', kling: true }, lastFrame: false },
+  // Kling 4.5 Preview: start frame plus optional end frame; no reference images on kie.ai yet.
+  'kling-4.5-preview/text-to-video': { lastFrame: true },
 };
 for (const m of [...t2vModels, ...i2vModels]) {
   if (REF_SETTINGS[m.id]) Object.assign(m, REF_SETTINGS[m.id]);
@@ -1000,4 +1020,25 @@ for (const m of v2vModels) {
   if (m.task === 'kling') { m.imageMax = 10; m.imageParam = 'image_urls'; }
   else if (m.kieModel.startsWith('happywan')) { m.imageMax = 50; m.imageParam = 'reference_image_urls'; }
   else { m.imageMax = m.kieModel.endsWith('flash') ? 10 : 30; m.imageParam = 'reference_image_urls'; }
+}
+
+// ── Matching text-to-image / edit models ─────────────────────────────────────
+// Adding a picture in the Image studio switches to the edit version of the
+// model you picked (and removing it switches back), instead of a fixed default.
+const PAIRS = [
+  ['gpt-image-2-6/flare-text-to-image', 'gpt-image-2-6/flare-image-to-image'],
+  ['gpt-image-2-6/sunburst-text-to-image', 'gpt-image-2-6/sunburst-image-to-image'],
+  ['gpt-image-2-6/economy-text-to-image', 'gpt-image-2-6/economy-image-to-image'],
+  ['seedream/5-5-text-to-image', 'seedream/5-5-image-to-image'],
+  ['ideogram/v4-6-dev-text-to-image', 'ideogram/v4-6-dev-edit'],
+  ['nano-banana-3', 'nano-banana-3'],
+  ['kling-4-0/image', 'kling-4-0/image'],
+];
+export function editModelFor(textModelId) {
+  const id = PAIRS.find(([t]) => t === textModelId)?.[1];
+  return i2iModels.find(m => m.id === id) || i2iModels[0];
+}
+export function textModelFor(editModelId) {
+  const id = PAIRS.find(([, e]) => e === editModelId)?.[0];
+  return t2iModels.find(m => m.id === id) || t2iModels[0];
 }

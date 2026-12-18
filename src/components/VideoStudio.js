@@ -66,7 +66,7 @@ export function VideoStudio() {
     // ==========================================
     const hero = document.createElement('div');
     hero.className = 'flex flex-col items-center mb-10 md:mb-20 animate-fade-in-up transition-all duration-700';
-    hero.innerHTML = editorialHero({ eyebrow: 'Video Studio', title: 'Direct your next <span class="serif-i">scene</span>', sub: 'From text, reference images, start &amp; end frames or your own video — Seedance 2.5, HappyWan and Kling 4.0.' });
+    hero.innerHTML = editorialHero({ eyebrow: 'Video Studio', title: 'Direct your next <span class="serif-i">scene</span>', sub: 'From text, reference images, start &amp; end frames or your own video — Seedance 2.5, HappyWan, Kling 4.5 and Kling 4.0.' });
     container.appendChild(hero);
 
     // ==========================================
@@ -472,7 +472,9 @@ export function VideoStudio() {
         // Duration
         const durations = getCurrentDurations(modelId);
         if (durations.length > 0) {
-            selectedDuration = durations[0];
+            // The model's usual length if it has one (e.g. Kling 4.5 starts at 5s, not 3s).
+            const def = getCurrentModels().find(m => m.id === modelId)?.durationDefault;
+            selectedDuration = durations.includes(def) ? def : durations[0];
             setLabel('v-duration-btn-label', `${selectedDuration}s`);
             durationBtn.style.display = 'flex';
         } else {

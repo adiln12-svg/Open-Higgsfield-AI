@@ -49,6 +49,18 @@ function kieErrorText(code, msg, kind = '') {
 
 const KIE_BASE = 'https://api.kie.ai';
 
+// Ideogram 4.6 wants a size in pixels: the long side is 2048 (2K) or 4096 (4K),
+// the other side follows the chosen ratio, both multiples of 32. "auto" keeps
+// Ideogram's own default (for edits: the same size as your image).
+export function ideogramSize(aspect, resolution) {
+    const m = /^(\d+):(\d+)$/.exec(String(aspect || ''));
+    if (!m) return 'auto';
+    const long = String(resolution || '').toUpperCase() === '4K' ? 4096 : 2048;
+    const w = Number(m[1]), h = Number(m[2]);
+    const r32 = (n) => Math.max(256, Math.round(n / 32) * 32);
+    return w >= h ? { width: long, height: r32(long * h / w) } : { width: r32(long * w / h), height: long };
+}
+
 // When the content-factory backend session is active (cf marker in
 // localStorage), generation goes through the /api function bridge instead.
 const cfPath = () => {
@@ -258,11 +270,23 @@ export class KieClient {
     _directImageInput(params, model) {
         const input = {};
         if (params.prompt) input.prompt = params.prompt;
-        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
-        const resField = model.resolutionField || 'resolution';
-        if (params[resField]) input[resField] = params[resField];
+        if (model.sizeMode === 'ideogram') {
+            input.image_size = ideogramSize(params.aspect_ratio, params.resolution);
+        } else {
+            if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+            const resField = model.resolutionField || 'resolution';
+            if (params[resField]) input[resField] = params[resField];
+        }
         const images = params.images_list?.length ? params.images_list : (params.image_url ? [params.image_url] : null);
-        if (images && model.images?.param) input[model.images.param] = images.slice(0, model.images.max || images.length);
+        if (images && model.images?.param) {
+            const list = images.slice(0, model.images.max || images.length);
+            if (model.images.single) {
+                input[model.images.param] = list[0];
+                if (model.images.extraParam && list.length > 1) input[model.images.extraParam] = list.slice(1);
+            } else {
+                input[model.images.param] = list;
+            }
+        }
         return input;
     }
 
@@ -288,7 +312,11 @@ export class KieClient {
         const registry = kind === 'i2v' ? getI2VModelById(id) : getVideoModelById(id);
         const info = { ...registry } || { id, endpoint: id };
 
-        if (registry?.direct) return { ...info, family: 'jobs', model: id, direct: true };
+        if (registry?.direct) {
+            // Some models use a separate kie.ai model once a start frame is given (Kling 4.5).
+            const model = hasImage && registry.imageModel ? registry.imageModel : id;
+            return { ...info, family: 'jobs', model, direct: true, withImage: hasImage };
+        }
 
         if (id.includes('veo')) {
             const isFast = id.includes('fast');
@@ -327,7 +355,7 @@ export class KieClient {
         if (settings.direct) {
             const input = {};
             if (params.prompt) input.prompt = params.prompt;
-            if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+            if (params.aspect_ratio && !(settings.withImage && settings.imageDropsAspect)) input.aspect_ratio = params.aspect_ratio;
             if (params.resolution) input.resolution = params.resolution;
             if (params.duration) input.duration = Number(params.duration);
             if (params.image_url && settings.images?.param) {

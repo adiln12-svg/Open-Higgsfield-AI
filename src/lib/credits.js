@@ -20,6 +20,8 @@ const VIDEO = {
     // Kling 4.0: with a video, rate × (new × 2) or rate × (yours + new), whichever is more
     kling:         { '720p': { out: 28.5, outV: 17 }, '1080p': { out: 42.5, outV: 25.5 }, '4k': { out: 99, outV: 59 } },
     klingFlash:    { '720p': { out: 17, outV: 11.3 } },
+    // Kling 4.5 Preview (text or start frame; no reference video)
+    kling45:       { '480p': { out: 8.8 }, '1080p': { out: 35.4 } },
 };
 
 // Images: credits per image by size, plus a charge per uploaded image where kie.ai has one.
@@ -28,6 +30,9 @@ const IMAGE = {
     'seedream/5-5-image-to-image': { sizes: { '1k': 3.6, '1.5k': 3.6, '2k': 6.3, '3k': 14.2 }, perInput: 1.44 },
     'nano-banana-3': { sizes: { '1k': 4, '2k': 6, '4k': 9, '8k': 18 } },
     'kling-4-0/image': { sizes: { '2k': 11.3, '4k': 17, '8k': 28.3 }, perInput: 0.5 },
+    // Ideogram 4.6: up to 2048×2048 is the 2K price, bigger is 4K
+    'ideogram/v4-6-dev-text-to-image': { sizes: { '2k': 5, '4k': 10 } },
+    'ideogram/v4-6-dev-edit': { sizes: { '2k': 5, '4k': 10 } },
     'gpt-image-2-6/economy-text-to-image': { flat: 5 },
     'gpt-image-2-6/economy-image-to-image': { flat: 5 },
 };
@@ -39,6 +44,7 @@ const familyOf = (id = '') => {
     if (id.startsWith('bytedance/seedance-2-5')) return 'seedance';
     if (id.startsWith('happywan/video-prime')) return 'happywanPrime';
     if (id.startsWith('happywan/')) return 'happywan';
+    if (id.startsWith('kling-4.5-preview/')) return 'kling45';
     if (id.startsWith('kling-4.0/flash')) return 'klingFlash';
     if (id.startsWith('kling-4.0/')) return 'kling';
     return null;

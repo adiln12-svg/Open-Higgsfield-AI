@@ -4,7 +4,7 @@ import { createHalftoneOrb } from '../lib/halftoneOrb.js';
 
 const go = (page) => window.dispatchEvent(new CustomEvent('navigate', { detail: { page } }));
 
-const ART_MODELS = ['Seedance 2.5', 'HappyWan Prime', 'Kling 4.0', 'Nano Banana 3', 'Seedream 5.5', 'GPT Image 2.6', 'Kling Image 4.0'];
+const ART_MODELS = ['Seedance 2.5', 'HappyWan Prime', 'Kling 4.5', 'Nano Banana 3', 'Seedream 5.5', 'GPT Image 2.6', 'Ideogram 4.6'];
 
 function recentWork() {
     const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
@@ -80,7 +80,7 @@ export function HomePage() {
     gallery.innerHTML = `
         <div class="home-gallery-head">
             <h2 class="mono-display">Create stunning images<br>with just a prompt</h2>
-            <p class="lede">Your ideas, rendered by the newest models — Seedance 2.5, HappyWan, Kling 4.0, Nano Banana 3 and more.</p>
+            <p class="lede">Your ideas, rendered by the newest models — Seedance 2.5, HappyWan, Kling 4.5, Nano Banana 3, Ideogram 4.6 and more.</p>
             <button type="button" class="ghost-pill home-ghost" data-go="image">Generate image <span aria-hidden="true">→</span></button>
         </div>
         <div class="arc-stage"><div class="arc-ring"></div><div class="arc-glow"></div></div>
@@ -104,8 +104,8 @@ export function HomePage() {
     const rows = document.createElement('section');
     rows.className = 'home-rows';
     const studios = [
-        ['image', 'Image', 'Text-to-image and photo edits with GPT Image 2.6, Seedream 5.5, Nano Banana 3, Kling Image 4.0.'],
-        ['video', 'Video', 'References, start & end frames, or edit your own clip — Seedance 2.5, HappyWan, Kling 4.0.'],
+        ['image', 'Image', 'Text-to-image and photo edits with GPT Image 2.6, Seedream 5.5, Nano Banana 3, Ideogram 4.6, Kling Image 4.0.'],
+        ['video', 'Video', 'References, start & end frames, or edit your own clip — Seedance 2.5, HappyWan, Kling 4.5, Kling 4.0.'],
         ['lipsync', 'Lip Sync', 'Make a portrait talk, or match a video to new audio.'],
         ['cinema', 'Cinema Studio', 'Choose a camera, lens and focal length, then describe the shot.'],
         ['library', 'Library', 'Everything you have made, in one place.'],

@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-    --color-primary: #ff5a1f;
-    --color-primary-hover: #ff7a45;
-    --color-app-bg: #050505;
-    --color-panel-bg: #0a0a0a;
-    --color-card-bg: #141414;
-    --color-secondary: #a1a1aa;
-    --color-muted: #52525b;
+    /* Ninth Sphere palette: Void Black, Bone White, Mode Purple, Pulse Green, Fade Blue */
+    --color-primary: #C9EE24;
+    --color-primary-hover: #D6F25A;
+    --color-accent: #929CDB;
+    --color-app-bg: #202024;
+    --color-panel-bg: #28282D;
+    --color-card-bg: #28282D;
+    --color-secondary: #B4B3B6;
+    --color-muted: #7C7B80;
 
     --font-sans: "Inter Tight Variable", "Inter", "system-ui", "-apple-system", "sans-serif";
 
@@ -15,7 +17,7 @@
     --radius-2xl: 1.5rem;
     --radius-3xl: 2rem;
 
-    --shadow-glow: 0 0 20px rgba(255, 90, 31, 0.35);
+    --shadow-glow: 0 0 20px rgba(201, 238, 36, 0.35);
     --shadow-glow-accent: 0 0 20px rgba(168, 85, 247, 0.4);
     --shadow-3xl: 0 35px 60px -15px rgba(0, 0, 0, 0.8);
 }

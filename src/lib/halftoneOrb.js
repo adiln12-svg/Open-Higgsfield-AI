@@ -41,8 +41,8 @@ export function createHalftoneOrb(canvas, host) {
                     const rim = Math.pow(1 - nz, 3) * 0.6;
                     const v = Math.min(1, lit + rim);
                     const size = (step / 2) * (0.25 + 0.75 * v);
-                    // warm white highlights fading to accent orange in the shade
-                    const r = 255, g = Math.round(90 + 151 * v), b = Math.round(31 + 205 * v * v);
+                    // Fade Blue highlights fading to Mode Purple in the shade (Ninth Sphere palette)
+                    const r = Math.round(146 + 91 * v * v), g = Math.round(156 + 86 * v * v), b = Math.round(219 + 36 * v);
                     ctx.fillStyle = `rgba(${r},${g},${b},${0.35 + 0.65 * v})`;
                     ctx.beginPath(); ctx.arc(x, y, size, 0, 6.283); ctx.fill();
                 } else {
@@ -50,7 +50,7 @@ export function createHalftoneOrb(canvas, host) {
                     const f = Math.max(0, 1 - (d - rr) / (R * 2.4));
                     if (f <= 0.02) continue;
                     const pulse = 0.5 + 0.5 * Math.sin(d / 18 - t * 1.6);
-                    ctx.fillStyle = `rgba(255,140,90,${0.05 + 0.18 * f * f * pulse})`;
+                    ctx.fillStyle = `rgba(146,156,219,${0.05 + 0.18 * f * f * pulse})`;
                     ctx.beginPath(); ctx.arc(x, y, 0.9 + f * 0.9, 0, 6.283); ctx.fill();
                 }
             }

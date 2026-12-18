@@ -1,19 +1,19 @@
 :root {
   /* Brand Colors */
-  --color-primary: #ff5a1f;
+  --color-primary: #C9EE24;
   /* Neon Yellow-Green (Higgsfield Nano) */
-  --color-primary-hover: #e11d1d;
-  --color-accent: #a855f7;
+  --color-primary-hover: #D6F25A;
+  --color-accent: #929CDB;
   /* Creative Purple */
   --color-accent-hover: #9333ea;
   --color-danger: #ef4444;
 
   /* Backgrounds - Strict Dark Mode */
-  --bg-app: #050505;
+  --bg-app: #202024;
   /* Deepest Black */
-  --bg-panel: #0a0a0a;
+  --bg-panel: #28282D;
   /* Panel Background */
-  --bg-card: #141414;
+  --bg-card: #28282D;
   /* Card/Input Background */
   --bg-glass: rgba(10, 10, 10, 0.8);
 

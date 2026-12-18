@@ -1,3 +1,4 @@
+import { askForModel } from '../lib/chooseModel.js';
 import { editorialHero } from './editorialHero.js';
 import { kie } from '../lib/kie.js';
 import { lipsyncModels, imageLipSyncModels, videoLipSyncModels, getLipSyncModelById, getResolutionsForLipSyncModel } from '../lib/models.js';
@@ -16,8 +17,9 @@ export function LipSyncStudio() {
     // 'image' mode: portrait image + audio → video
     // 'video' mode: existing video + audio → lipsync video
     let inputMode = 'image';
-    let selectedModel = imageLipSyncModels[0].id;
-    let selectedResolution = imageLipSyncModels[0].inputs?.resolution?.default || '480p';
+    // No model is picked for you: you choose one from the menu.
+    let selectedModel = null;
+    let selectedResolution = '480p';
     let uploadedImageUrl = null;
     let uploadedVideoUrl = null;
     let uploadedAudioUrl = null;
@@ -279,7 +281,7 @@ export function LipSyncStudio() {
     modelBtn.id = 'ls-model-btn';
     modelBtn.type = 'button';
     modelBtn.className = 'flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-primary/40 transition-all text-xs font-bold text-white group';
-    modelBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg><span id="ls-model-btn-label">${getCurrentModels()[0].name}</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-muted group-hover:text-white transition-colors"><polyline points="6 9 12 15 18 9"/></svg>`;
+    modelBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg><span id="ls-model-btn-label">Choose a model</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-muted group-hover:text-white transition-colors"><polyline points="6 9 12 15 18 9"/></svg>`;
 
     // Resolution selector
     const resolutionBtn = document.createElement('button');
@@ -329,6 +331,7 @@ export function LipSyncStudio() {
                 item.onclick = () => {
                     selectedModel = m.id;
                     document.getElementById('ls-model-btn-label').textContent = m.name;
+                    modelBtn.classList.remove('needs-choice');
                     const resolutions = getResolutionsForLipSyncModel(selectedModel);
                     if (resolutions.length > 0) {
                         selectedResolution = m.inputs?.resolution?.default || resolutions[0];
@@ -410,24 +413,12 @@ export function LipSyncStudio() {
             mediaStatusLabel.className = uploadedVideoUrl ? 'text-primary' : 'text-muted';
         }
 
-        // Switch to first model of new mode
-        const models = getCurrentModels();
-        if (models.length === 0) return;
-        selectedModel = models[0].id;
-        document.getElementById('ls-model-btn-label').textContent = models[0].name;
-
-        // Update resolution
-        const resolutions = getResolutionsForLipSyncModel(selectedModel);
-        if (resolutions.length > 0) {
-            selectedResolution = models[0].inputs?.resolution?.default || resolutions[0];
-            document.getElementById('ls-resolution-btn-label').textContent = selectedResolution;
-            resolutionBtn.classList.remove('hidden');
-        } else {
-            resolutionBtn.classList.add('hidden');
-        }
-
-        // Show/hide prompt
-        textarea.style.display = models[0].hasPrompt ? '' : 'none';
+        // The two modes have different models, so you choose again.
+        selectedModel = null;
+        document.getElementById('ls-model-btn-label').textContent = 'Choose a model';
+        modelBtn.classList.add('needs-choice');
+        resolutionBtn.classList.add('hidden');
+        textarea.style.display = '';
     };
 
     imageModeBtn.onclick = () => {
@@ -446,10 +437,9 @@ export function LipSyncStudio() {
         updateUIForMode();
     };
 
-    // Hide resolution if first model has none
-    if (getResolutionsForLipSyncModel(selectedModel).length === 0) {
-        resolutionBtn.classList.add('hidden');
-    }
+    // Nothing chosen yet: resolution appears once you pick a model.
+    resolutionBtn.classList.add('hidden');
+    modelBtn.classList.add('needs-choice');
 
     // ==========================================
     // 6. CANVAS AREA + HISTORY
@@ -646,6 +636,7 @@ export function LipSyncStudio() {
     generateBtn.onclick = async () => {
         const model = getCurrentModel();
         const prompt = textarea.value.trim();
+        if (!model) { askForModel(modelBtn); return; }
 
         // Validation
         if (!uploadedAudioUrl) {

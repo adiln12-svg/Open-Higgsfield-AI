@@ -1024,7 +1024,7 @@ for (const m of v2vModels) {
 
 // ── Matching text-to-image / edit models ─────────────────────────────────────
 // Adding a picture in the Image studio switches to the edit version of the
-// model you picked (and removing it switches back), instead of a fixed default.
+// model you picked (and removing it switches back). No model picked: still none.
 const PAIRS = [
   ['gpt-image-2-6/flare-text-to-image', 'gpt-image-2-6/flare-image-to-image'],
   ['gpt-image-2-6/sunburst-text-to-image', 'gpt-image-2-6/sunburst-image-to-image'],
@@ -1036,9 +1036,9 @@ const PAIRS = [
 ];
 export function editModelFor(textModelId) {
   const id = PAIRS.find(([t]) => t === textModelId)?.[1];
-  return i2iModels.find(m => m.id === id) || i2iModels[0];
+  return i2iModels.find(m => m.id === id) || null;
 }
 export function textModelFor(editModelId) {
   const id = PAIRS.find(([, e]) => e === editModelId)?.[0];
-  return t2iModels.find(m => m.id === id) || t2iModels[0];
+  return t2iModels.find(m => m.id === id) || null;
 }

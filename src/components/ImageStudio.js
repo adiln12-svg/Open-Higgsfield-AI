@@ -14,6 +14,7 @@ import { AuthModal } from './AuthModal.js';
 import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { getKieKey } from '../lib/guest.js';
+import { askForModel } from '../lib/chooseModel.js';
 
 function createInlineInstructions(type) {
     const el = document.createElement('div');
@@ -39,10 +40,11 @@ export function ImageStudio() {
 
     // --- State ---
     loadPricing();
-    const defaultModel = t2iModels[0];
-    let selectedModel = defaultModel.id;
-    let selectedModelName = defaultModel.name;
-    let selectedAr = defaultModel.inputs?.aspect_ratio?.default || '1:1';
+    // No model is chosen for you: pick one from the menu before generating.
+    const NO_MODEL = 'Choose a model';
+    let selectedModel = null;
+    let selectedModelName = NO_MODEL;
+    let selectedAr = '1:1';
     let dropdownOpen = null;
     let uploadedImageUrls = []; // array of uploaded image URLs (multi-image support)
     let imageMode = false; // false = t2i models, true = i2i models
@@ -100,17 +102,8 @@ export function ImageStudio() {
             uploadedImageUrls = urls || [url];
             if (!imageMode) {
                 imageMode = true;
-                // Stay on the model you picked: switch to its edit version.
-                const edit = editModelFor(selectedModel);
-                selectedModel = edit.id;
-                selectedModelName = edit.name;
-                selectedAr = getAspectRatiosForI2IModel(selectedModel)[0];
-                setLabel('model-btn-label', selectedModelName);
-                setLabel('ar-btn-label', selectedAr);
-                const validResolutions = getResolutionsForI2IModel(selectedModel);
-                qualityBtn.style.display = validResolutions.length > 0 ? 'flex' : 'none';
-                if (validResolutions.length > 0) setLabel('quality-btn-label', validResolutions[0]);
-                picker.setMaxImages(getMaxImagesForI2IModel(selectedModel));
+                // Stay on the model you picked: switch to its edit version (none picked: still none).
+                applyModel(editModelFor(selectedModel));
             }
             textarea.placeholder = uploadedImageUrls.length > 1
                 ? `${uploadedImageUrls.length} images selected — describe the transformation (optional)`
@@ -119,15 +112,7 @@ export function ImageStudio() {
         onClear: () => {
             uploadedImageUrls = [];
             imageMode = false;
-            const text = textModelFor(selectedModel);
-            selectedModel = text.id;
-            selectedModelName = text.name;
-            selectedAr = getAspectRatiosForModel(selectedModel)[0];
-            setLabel('model-btn-label', selectedModelName);
-            setLabel('ar-btn-label', selectedAr);
-            const t2iResolutions = getResolutionsForModel(selectedModel);
-            qualityBtn.style.display = t2iResolutions.length > 0 ? 'flex' : 'none';
-            if (t2iResolutions.length > 0) setLabel('quality-btn-label', t2iResolutions[0]);
+            applyModel(textModelFor(selectedModel));
             picker.setMaxImages(1);
             textarea.placeholder = 'Describe the image you want to create';
         }
@@ -191,6 +176,28 @@ export function ImageStudio() {
     controlsLeft.appendChild(modelBtn);
     controlsLeft.appendChild(arBtn);
     controlsLeft.appendChild(qualityBtn);
+
+    // Shows a model's settings (shape, size), or hides them while no model is chosen.
+    function applyModel(m) {
+        selectedModel = m ? m.id : null;
+        selectedModelName = m ? m.name : NO_MODEL;
+        setLabel('model-btn-label', selectedModelName);
+        modelBtn.classList.toggle('needs-choice', !m);
+        if (!m) {
+            arBtn.style.display = 'none';
+            qualityBtn.style.display = 'none';
+            if (imageMode) picker.setMaxImages(14);
+            return;
+        }
+        const ars = getCurrentAspectRatios(m.id);
+        selectedAr = ars[0];
+        setLabel('ar-btn-label', selectedAr);
+        arBtn.style.display = ars.length ? 'flex' : 'none';
+        const res = getCurrentResolutions(m.id);
+        qualityBtn.style.display = res.length ? 'flex' : 'none';
+        if (res.length) setLabel('quality-btn-label', res.includes(m.resolutionDefault) ? m.resolutionDefault : res[0]);
+        if (imageMode) picker.setMaxImages(getMaxImagesForI2IModel(m.id));
+    }
     
     // Advanced options toggle button
     const advancedBtn = createControlBtn(`
@@ -203,13 +210,10 @@ export function ImageStudio() {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="opacity-60 text-secondary"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
     `, 'Tools', 'tools-btn', 'Quick starters & prompt enhancer');
     controlsLeft.appendChild(toolsBtn);
-    // Show quality button if the default model has quality/resolution options
-    const _initResolutions = getResolutionsForModel(defaultModel.id);
-    qualityBtn.style.display = _initResolutions.length > 0 ? 'flex' : 'none';
-    if (_initResolutions.length > 0) {
-        const qlabel = qualityBtn.querySelector('#quality-btn-label');
-        if (qlabel) qlabel.textContent = _initResolutions[0];
-    }
+    // No model chosen yet: its settings appear once you pick one.
+    arBtn.style.display = 'none';
+    qualityBtn.style.display = 'none';
+    modelBtn.classList.add('needs-choice');
 
     const generateBtn = document.createElement('button');
     generateBtn.className = 'bg-primary text-black px-6 md:px-8 py-3 md:py-3.5 rounded-xl md:rounded-[1.5rem] font-black text-sm md:text-base hover:shadow-glow hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2.5 w-full sm:w-auto shadow-lg cta-generate';
@@ -221,7 +225,7 @@ export function ImageStudio() {
     bar.appendChild(bottomRow);
 
     // Cost of this generation (updates as settings change), balance, last real cost
-    const costLine = createCostLine(() => estimateImage({
+    const costLine = createCostLine(() => !selectedModel ? { unknown: 'Cost: choose a model to see it' } : estimateImage({
         kieModel: selectedModel,
         size: getLabel('quality-btn-label'),
         inputCount: imageMode ? uploadedImageUrls.length : 0,
@@ -692,24 +696,7 @@ export function ImageStudio() {
                     `;
                     item.onclick = (e) => {
                         e.stopPropagation();
-                        selectedModel = m.id;
-                        selectedModelName = m.name;
-                        const availableArs = getCurrentAspectRatios(selectedModel);
-                        selectedAr = availableArs[0];
-                        setLabel('model-btn-label', selectedModelName);
-                        setLabel('ar-btn-label', selectedAr);
-
-                        const validResolutions = getCurrentResolutions(selectedModel);
-                        qualityBtn.style.display = validResolutions.length > 0 ? 'flex' : 'none';
-                        if (validResolutions.length > 0) {
-                            setLabel('quality-btn-label', validResolutions[0]);
-                        }
-
-                        // Update picker's max images when switching i2i models
-                        if (imageMode) {
-                            picker.setMaxImages(getMaxImagesForI2IModel(selectedModel));
-                        }
-
+                        applyModel(m);
                         closeDropdown();
                     };
                     list.appendChild(item);
@@ -1042,16 +1029,9 @@ export function ImageStudio() {
         picker.reset();
         uploadedImageUrls = [];
         picker.setMaxImages(1);
-        // Reset to t2i mode
+        // Back to text-to-image, keeping the model you chose (its text version)
         imageMode = false;
-        selectedModel = t2iModels[0].id;
-        selectedModelName = t2iModels[0].name;
-        selectedAr = getAspectRatiosForModel(selectedModel)[0];
-        setLabel('model-btn-label', selectedModelName);
-        setLabel('ar-btn-label', selectedAr);
-        const resetResolutions = getResolutionsForModel(selectedModel);
-        qualityBtn.style.display = resetResolutions.length > 0 ? 'flex' : 'none';
-        if (resetResolutions.length > 0) setLabel('quality-btn-label', resetResolutions[0]);
+        applyModel(textModelFor(selectedModel));
         textarea.placeholder = 'Describe the image you want to create';
         textarea.focus();
     };
@@ -1060,6 +1040,7 @@ export function ImageStudio() {
     // 5. GENERATION LOGIC
     // ==========================================
     generateBtn.onclick = async () => {
+        if (!selectedModel) { askForModel(modelBtn); return; }
         const typed = textarea.value.trim();
         // Use exactly the images shown in the picker (and their labels), even if "Done" wasn't clicked
         if (imageMode) { const current = picker.getSelectedUrls(); if (current.length) uploadedImageUrls = current; }

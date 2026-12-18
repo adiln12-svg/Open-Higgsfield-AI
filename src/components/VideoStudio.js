@@ -7,6 +7,7 @@ import { createUploadPicker } from './UploadPicker.js';
 import { savePendingJob, removePendingJob, getPendingJobs } from '../lib/pendingJobs.js';
 import { sortByPriceDesc, loadPricing, modelPrice } from '../lib/modelSort.js';
 import { createRefChips, translateRefLabels, checkRefLabels } from '../lib/refLabels.js';
+import { askForModel } from '../lib/chooseModel.js';
 import { createCostLine, estimateVideo, videoSeconds, creditsUsed, refreshBalance } from '../lib/credits.js';
 import { getKieKey } from '../lib/guest.js';
 
@@ -23,14 +24,14 @@ export function VideoStudio() {
 
     // --- State ---
     loadPricing();
-    const defaultModel = t2vModels[0];
-    let selectedModel = defaultModel.id;
-    let selectedModelName = defaultModel.name;
-    let selectedAr = defaultModel.inputs?.aspect_ratio?.default || '16:9';
-    let selectedDuration = defaultModel.inputs?.duration?.default || 5;
-    // Registry models carry `resolutionDefault` / `resolutions` rather than `inputs`.
-    let selectedResolution = defaultModel.inputs?.resolution?.default || defaultModel.resolutionDefault || defaultModel.resolutions?.[0] || '';
-    let selectedQuality = defaultModel.inputs?.quality?.default || '';
+    // No model is picked for you: you choose one from the menu.
+    const NO_MODEL = 'Choose a model';
+    let selectedModel = null;
+    let selectedModelName = NO_MODEL;
+    let selectedAr = '16:9';
+    let selectedDuration = 5;
+    let selectedResolution = '';
+    let selectedQuality = '';
     let selectedMode = '';
     let lastGenerationId = null;
     let lastGenerationModel = null;
@@ -98,7 +99,7 @@ export function VideoStudio() {
     // Reference images ("References" tab): as many as the model takes
     const refPicker = createUploadPicker({
         anchorContainer: container,
-        maxImages: defaultModel.refs?.max || 50,
+        maxImages: 50,
         onSelect: ({ url, urls }) => { refImageUrls = urls || [url]; chooseModelForState(); },
         onClear: () => { refImageUrls = []; chooseModelForState(); }
     });
@@ -324,12 +325,17 @@ export function VideoStudio() {
         return same.find(m => m.task === 'reference') || same[0]
             || fam.find(m => m.task === 'reference' || m.task === 'kling') || fam[0] || null;
     };
+    // Stays on the model you picked (or its matching version for what you've
+    // uploaded). If there's no match, nothing is picked for you.
     const chooseModelForState = () => {
         const list = getCurrentModels();
-        const keep = list.find(m => m.id === selectedModel);
-        const m = keep || (v2vMode && v2vMatchFor(list, selectedModel)) || list[0];
-        selectedModel = m.id;
-        selectedModelName = m.name;
+        const m = !selectedModel ? null
+            : list.find(x => x.id === selectedModel)
+            || (v2vMode && v2vMatchFor(list, selectedModel))
+            || list.find(x => kieIdOf(x.id) === kieIdOf(selectedModel))
+            || null;
+        selectedModel = m ? m.id : null;
+        selectedModelName = m ? m.name : NO_MODEL;
         setLabel('v-model-btn-label', selectedModelName);
         updateControlsForModel(selectedModel);
         updatePlaceholder();
@@ -417,13 +423,9 @@ export function VideoStudio() {
     `, 'Advanced', 'v-advanced-btn', 'Show advanced options');
     controlsLeft.appendChild(advancedBtn);
 
-    // Initial visibility (t2v mode)
-    const initDurations = getDurationsForModel(defaultModel.id);
-    durationBtn.style.display = initDurations.length > 0 ? 'flex' : 'none';
-    const initResolutions = getResolutionsForVideoModel(defaultModel.id);
-    resolutionBtn.style.display = initResolutions.length > 0 ? 'flex' : 'none';
-    qualityBtn.style.display = 'none';
-    modeBtn.style.display = getModesForModel(defaultModel.id).length > 0 ? 'flex' : 'none';
+    // Nothing chosen yet: a model's settings appear once you pick it.
+    [arBtn, durationBtn, resolutionBtn, qualityBtn, modeBtn].forEach(b => { b.style.display = 'none'; });
+    modelBtn.classList.add('needs-choice');
 
     const generateBtn = document.createElement('button');
     generateBtn.className = 'bg-primary text-black px-6 md:px-8 py-3 md:py-3.5 rounded-xl md:rounded-[1.5rem] font-black text-sm md:text-base hover:shadow-glow hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2.5 w-full sm:w-auto shadow-lg cta-generate';
@@ -437,7 +439,7 @@ export function VideoStudio() {
     // Cost of this generation (updates as settings change), balance, last real cost
     const costLine = createCostLine(() => {
         const m = getCurrentModel();
-        if (!m) return null;
+        if (!m) return { unknown: 'Cost: choose a model to see it' };
         const res = getCurrentResolutions(selectedModel).length ? selectedResolution : m.resolutionDefault;
         if (v2vMode) {
             if (!uploadedVideoUrl) return { unknown: 'Cost: upload your video to see it (it depends on the video\'s length)' };
@@ -458,6 +460,16 @@ export function VideoStudio() {
 
     const updateControlsForModel = (modelId) => {
         const model = getCurrentModels().find(m => m.id === modelId);
+        modelBtn.classList.toggle('needs-choice', !modelId);
+        if (!modelId) {
+            [arBtn, durationBtn, resolutionBtn, qualityBtn, modeBtn].forEach(b => { b.style.display = 'none'; });
+            selectedQuality = ''; selectedMode = '';
+            if (videoTab === 'refs') refPicker.setMaxImages(50);
+            endWrap.style.display = 'none';
+            if (endFrameUrl) { endFrameUrl = null; endPicker.reset(); }
+            extendBanner.classList.add('hidden'); extendBanner.classList.remove('flex');
+            return;
+        }
 
         // Aspect ratio
         const availableArs = getCurrentAspectRatios(modelId);
@@ -1035,6 +1047,7 @@ export function VideoStudio() {
     generateBtn.onclick = async () => {
         const typed = textarea.value.trim();
         const model = getCurrentModel();
+        if (!selectedModel || !model) { askForModel(modelBtn); return; }
         // @image1 / @video1 labels: check they exist, then reword for this model
         const refImageCount = videoTab === 'refs' ? refPicker.getSelectedUrls().length : 0;
         const refVideoCount = videoTab === 'refs' && v2vMode && uploadedVideoUrl ? 1 : 0;

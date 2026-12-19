@@ -696,3 +696,18 @@ body::before {
 /* darker along the bottom of photo cards so the name and numbers stay readable */
 .hp-card .hp-bg::after { background: linear-gradient(to top, rgba(6, 6, 6, 0.85), rgba(6, 6, 6, 0.25) 60%, rgba(6, 6, 6, 0.35)); }
 .hp-card[data-key="lipsync"] .hp-bg video { object-position: center 36%; }
+
+/* 01 with a background photo: the "Start creating" button moves to the left,
+   lined up with the text above; the photo is darkened so the words stand out,
+   and fades out at the top and bottom into the page background */
+.hp-intro .hp-intro-bottom .hp-actions { grid-column: 1 / span 6; justify-content: flex-start; }
+.hp-intro.has-photo > .hp-bg { border-radius: 0; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.hp-intro.has-photo > .hp-bg img { object-position: center 40%; }
+.hp-intro.has-photo > .hp-bg::after { background: radial-gradient(45% 45% at 50% 42%, rgba(6, 6, 6, 0.35), transparent), linear-gradient(rgba(6, 6, 6, 0.66), rgba(6, 6, 6, 0.6) 45%, rgba(6, 6, 6, 0.7)); }
+.hp-intro.has-photo .hp-words p { color: rgba(245, 243, 243, 0.82); }
+/* the lime dot square, bottom right: its right edge on the page margin (under
+   the end of "Create.") and its bottom edge level with the button's bottom */
+.hp-intro-mark { grid-column: 9 / span 4; justify-self: end; align-self: end; display: flex; }
+.hp-intro-mark .hp-dots { grid-template-columns: repeat(3, 6px); gap: 4px; }
+.hp-intro-mark .hp-dots i { width: 6px; height: 6px; }
+@media (max-width: 860px) { .hp-intro-mark { display: none; } }

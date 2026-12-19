@@ -6,7 +6,7 @@
 // Every section sits on the same background as the hero, on one 12-column grid
 // with the same margins, spacing and type sizes.
 //
-// Photos and clips (optional): drop files into src/assets/home/ named energy,
+// Photos and clips (optional): drop files into src/assets/home/ named intro, energy,
 // image, video, cinema, lipsync, moodboards or library (.jpg/.png/.webp, or
 // .mp4/.webm for a silent looping clip) and they are shown in that spot. Studio cards also show your latest work from that studio.
 import { createHalftoneOrb } from '../lib/halftoneOrb.js';
@@ -132,16 +132,11 @@ export function HomePage() {
             <div><h2>Create.</h2><p>Images, films and voices<br>in minutes</p></div>
         </div>
         <div class="hp-intro-bottom">
-            <button type="button" class="hp-stat hp-surface" data-go="library">
-                <span class="hp-stat-top"><span>Your<br>Studio</span>${DOTS}</span>
-                <span class="hp-stat-nums">
-                    <span><b>${work.length}</b><small>Creations</small></span>
-                    <span class="is-lime"><b>${counts.image + counts.video + counts.lipsync}</b><small>Models ready</small></span>
-                </span>
-            </button>
             <div class="hp-actions">${PRIMARY('Start creating', 'image')}</div>
+            <span class="hp-intro-mark">${DOTS}</span>
         </div>
     `;
+    if (PHOTOS.intro) { intro.classList.add('has-photo'); fillBackground(intro, 'intro'); }
     rest.appendChild(intro);
 
     // ── 02 Statement ─────────────────────────────────────────────────────

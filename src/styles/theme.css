@@ -705,7 +705,7 @@ body::before {
    the hero above and the next section below */
 /* above (into the hero) the fade is long, eased and very dark so the hero
    stays clean; below it fades out more openly */
-.hp-intro.has-photo > .hp-bg { --bleed: clamp(160px, 18vw, 280px); --bleed-top: clamp(180px, 20vw, 300px);
+.hp-intro.has-photo > .hp-bg { --bleed: clamp(160px, 18vw, 280px); --bleed-top: clamp(280px, 32vw, 480px);
     border-radius: 0; top: calc(var(--bleed-top) * -1); bottom: calc(var(--bleed) * -1);
     -webkit-mask-image: linear-gradient(transparent, rgba(0,0,0,.015) calc(var(--bleed-top) * 0.2), rgba(0,0,0,.05) calc(var(--bleed-top) * 0.4), rgba(0,0,0,.11) calc(var(--bleed-top) * 0.6), rgba(0,0,0,.21) calc(var(--bleed-top) * 0.8), rgba(0,0,0,.36) var(--bleed-top), rgba(0,0,0,.56) calc(var(--bleed-top) * 1.15), rgba(0,0,0,.8) calc(var(--bleed-top) * 1.3), #000 calc(var(--bleed-top) * 1.5), #000 calc(100% - var(--bleed) * 1.6), rgba(0,0,0,.25) calc(100% - var(--bleed) * 0.55), transparent);
     mask-image: linear-gradient(transparent, rgba(0,0,0,.015) calc(var(--bleed-top) * 0.2), rgba(0,0,0,.05) calc(var(--bleed-top) * 0.4), rgba(0,0,0,.11) calc(var(--bleed-top) * 0.6), rgba(0,0,0,.21) calc(var(--bleed-top) * 0.8), rgba(0,0,0,.36) var(--bleed-top), rgba(0,0,0,.56) calc(var(--bleed-top) * 1.15), rgba(0,0,0,.8) calc(var(--bleed-top) * 1.3), #000 calc(var(--bleed-top) * 1.5), #000 calc(100% - var(--bleed) * 1.6), rgba(0,0,0,.25) calc(100% - var(--bleed) * 0.55), transparent); }
@@ -718,3 +718,15 @@ body::before {
 .hp-intro-mark .hp-dots { grid-template-columns: repeat(3, 6px); gap: 4px; }
 .hp-intro-mark .hp-dots i { width: 6px; height: 6px; }
 @media (max-width: 860px) { .hp-intro-mark { display: none; } }
+
+/* 02: poster layout. The statement sits big and left-aligned near the top,
+   with the short paragraph under it on the same left edge. */
+.hp-energy-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--col-gap); margin-top: clamp(48px, 6vw, 96px); }
+.hp-energy-top h2 { font-size: var(--t-xl); font-weight: 400; letter-spacing: -0.055em; line-height: 0.92; color: var(--ink); margin-left: -0.04em; }
+.hp-energy-top > div { flex: 1; }
+.hp-energy-top p { margin-top: clamp(32px, 3vw, 48px); max-width: 68ch; font-size: clamp(16px, 1.25vw, 20px); line-height: 1.45; color: rgba(245, 243, 243, 0.6); padding-left: 0.08em; text-wrap: balance; }
+/* button in the bottom-left corner; the dotted figure behind everything,
+   cropped by the section's right and bottom edges */
+.hp-energy { overflow: hidden; }
+.hp-energy-bottom { display: flex; margin-top: auto; padding-top: clamp(48px, 5vw, 80px); }
+.hp-figure { position: absolute; inset: 0; z-index: -1; pointer-events: none; }

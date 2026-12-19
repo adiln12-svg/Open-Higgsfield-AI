@@ -10,6 +10,7 @@
 // image, video, cinema, lipsync, moodboards or library (.jpg/.png/.webp, or
 // .mp4/.webm for a silent looping clip) and they are shown in that spot. Studio cards also show your latest work from that studio.
 import { createHalftoneOrb } from '../lib/halftoneOrb.js';
+import { createHalftoneFigure } from '../lib/halftoneFigure.js';
 import { CAMERA_MAP } from '../lib/promptUtils.js';
 import { t2iModels, t2vModels, v2vModels, lipsyncModels } from '../lib/models.js';
 
@@ -144,15 +145,24 @@ export function HomePage() {
     energy.className = 'hp-sec hp-energy';
     energy.innerHTML = `
         ${head('02', 'One place', 'Every tool you need')}
-        <div class="hp-energy-body">
-            ${DOTS}
-            <h2>Experience the true<br>power of <span class="is-lime">one prompt</span></h2>
-            <p>Fast, precise and surprisingly fun. Whether you need a single campaign still, a moving shot for social or a talking portrait, the newest models are ready for your next idea.</p>
+        <div class="hp-energy-top">
+            <div>
+                <h2>Experience the true<br>power of <span class="is-lime">one prompt</span></h2>
+                <p>Fast, precise and surprisingly fun. Whether you need a single campaign still, a moving shot for social or a talking portrait, the newest models are ready for your next idea.</p>
+            </div>
+        </div>
+        <div class="hp-energy-bottom">
             <div class="hp-actions">${PRIMARY('Open Image Studio', 'image')}</div>
         </div>
     `;
     if (PHOTOS.energy) fillBackground(energy, 'energy');
+    // the dotted figure rising out of the bottom-right corner
+    const figure = document.createElement('canvas');
+    figure.className = 'hp-figure';
+    figure.setAttribute('aria-hidden', 'true');
+    energy.prepend(figure);
     rest.appendChild(energy);
+    createHalftoneFigure(figure, energy);
 
     // ── 03 Studio cards ──────────────────────────────────────────────────
     const studios = [

@@ -35,9 +35,9 @@ export function createHalftoneOrb(canvas, host) {
     function build() {
         const mobile = w < 768;
         const cx = mobile ? w * 0.5 : w * 0.28;
-        const cy = mobile ? h * 0.36 : h * 0.47;
+        const cy = mobile ? h * 0.33 : h * 0.42;
         const R = mobile ? Math.min(w * 0.36, h * 0.2) : Math.min(w * 0.17, h * 0.3);
-        const bh = R * 2.3, bw = bh * (428 / 574), rx = bw / 2, ry = bh / 2;
+        const bh = R * 2.0, bw = bh * (428 / 574), rx = bw / 2, ry = bh / 2;
         const step = mobile ? 5 : 6;      // fine dots inside the brain
         const fstep = mobile ? 7 : 9;     // the faint field keeps the old spacing
         const g = 1 / BRAIN_W, bump = 1.4;

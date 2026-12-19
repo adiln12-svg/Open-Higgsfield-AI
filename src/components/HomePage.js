@@ -1,51 +1,64 @@
-// Home: hero with an animated halftone "orb" beside a giant wordmark, a curved
-// gallery of recent work (or placeholder art), then the studios as numbered rows.
+// Home: the hero (halftone brain beside the giant wordmark), then sections laid
+// out like a sports-club poster site: three big words,
+// a full-width statement panel, swipeable studio cards with big lime numbers,
+// and a closing panel with spread-out lime words and your latest work.
+//
+// Every section sits on the same background as the hero, on one 12-column grid
+// with the same margins, spacing and type sizes.
+//
+// Photos (optional): drop files into src/assets/home/ named energy, image,
+// video, cinema, lipsync, moodboards or library (.jpg/.png/.webp) and they are
+// shown in that spot. Studio cards also show your latest work from that studio.
 import { createHalftoneOrb } from '../lib/halftoneOrb.js';
+import { CAMERA_MAP } from '../lib/promptUtils.js';
+import { t2iModels, t2vModels, v2vModels, lipsyncModels } from '../lib/models.js';
 
 const go = (page) => window.dispatchEvent(new CustomEvent('navigate', { detail: { page } }));
 
-const ART_MODELS = ['Seedance 2.5', 'HappyWan Prime', 'Kling 4.5', 'Nano Banana 3', 'Seedream 5.5', 'GPT Image 2.6', 'Ideogram 4.6'];
+const PHOTOS = Object.fromEntries(Object.entries(
+    import.meta.glob('../assets/home/*.{jpg,jpeg,png,webp}', { eager: true, query: '?url', import: 'default' })
+).map(([path, url]) => [path.split('/').pop().replace(/\.\w+$/, '').toLowerCase(), url]));
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uniq = (list) => new Set(list.map((m) => m.name || m.label || m.id)).size;
 
 function recentWork() {
     const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
     const items = [
-        ...read('kie_history').map(e => ({ ...e, kind: 'image' })),
-        ...read('video_history').map(e => ({ ...e, kind: 'video' })),
-        ...read('cinema_history').map(e => ({ ...e, kind: 'image' })),
-    ].filter(e => e && typeof e.url === 'string' && e.url.startsWith('http'));
+        ...read('kie_history').map(e => ({ ...e, kind: 'image', studio: 'image' })),
+        ...read('video_history').map(e => ({ ...e, kind: 'video', studio: 'video' })),
+        ...read('cinema_history').map(e => ({ ...e, kind: 'image', studio: 'cinema' })),
+        ...read('lipsync_history').map(e => ({ ...e, kind: 'video', studio: 'lipsync' })),
+    ].filter(e => e && typeof e.url === 'string' && e.url.startsWith('https://'));
     items.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
-    return items.slice(0, 7);
+    return items;
 }
 
-function artCard(i) {
-    const card = document.createElement('div');
-    card.className = `arc-card art-${i % 7}`;
-    card.innerHTML = `<span class="arc-tag">${ART_MODELS[i % ART_MODELS.length]}</span>`;
-    return card;
+// Fills a section's background: your photo, else recent work, else the pattern.
+function fillBackground(el, key, item) {
+    const layer = document.createElement('div');
+    layer.className = 'hp-bg';
+    el.prepend(layer);
+    const src = PHOTOS[key] || item?.url;
+    if (!src) return;
+    const isVideo = !PHOTOS[key] && item?.kind === 'video';
+    const media = document.createElement(isVideo ? 'video' : 'img');
+    media.src = src;
+    if (isVideo) { media.muted = true; media.loop = true; media.autoplay = true; media.playsInline = true; }
+    else { media.alt = ''; media.loading = 'lazy'; }
+    media.onerror = () => media.remove(); // Kie links expire; the pattern shows instead
+    layer.appendChild(media);
 }
 
-function mediaCard(item, i) {
-    const card = document.createElement('div');
-    card.className = 'arc-card';
-    const media = document.createElement(item.kind === 'video' ? 'video' : 'img');
-    media.src = item.url;
-    if (item.kind === 'video') { media.muted = true; media.loop = true; media.autoplay = true; media.playsInline = true; }
-    else { media.alt = item.prompt || ''; media.loading = 'lazy'; }
-    // Kie result links expire after a while; fall back to placeholder art.
-    media.onerror = () => card.replaceWith(artCard(i));
-    card.appendChild(media);
-    if (item.model) {
-        const tag = document.createElement('span');
-        tag.className = 'arc-tag';
-        tag.textContent = String(item.model);
-        card.appendChild(tag);
-    }
-    return card;
-}
+const DOTS = `<span class="hp-dots" aria-hidden="true">${'<i></i>'.repeat(9)}</span>`;
+const LINK = (label, page, cls = '') => `<button type="button" class="hp-link ${cls}" data-go="${page}">${label}<span aria-hidden="true">↗</span></button>`;
 
 export function HomePage() {
     const page = document.createElement('div');
-    page.className = 'home flex-1 w-full h-full overflow-y-auto overflow-x-hidden';
+    page.className = 'home hp flex-1 w-full h-full overflow-y-auto overflow-x-hidden';
+    const work = recentWork();
+    const firstOf = (studio) => work.find((w) => w.studio === studio);
+    const counts = { image: uniq(t2iModels), video: uniq([...t2vModels, ...v2vModels]), lipsync: uniq(lipsyncModels) };
 
     // ── Hero ──────────────────────────────────────────────────────────────
     const hero = document.createElement('section');
@@ -55,14 +68,14 @@ export function HomePage() {
             <span class="mono-tag">[ AI image &amp; video studio ]</span>
         </div>
         <div class="home-hero-main">
-            <h1 class="home-wordmark" aria-label="Vantage">vantage<sup class="home-mark serif-i">v</sup></h1>
+            <h1 class="home-wordmark" aria-label="Vantage">vantage</h1>
         </div>
         <div class="home-hero-bottom">
             <p class="home-statement">
                 <span class="dim">vantage</span> { turns one prompt into } <span class="dim">images, films and voices that feel real</span>
             </p>
             <div class="home-ctas">
-                <button type="button" class="cta-generate" data-go="image">Start creating<span class="cta-arrow">↗</span></button>
+                <button type="button" class="cta-generate home-cta" data-go="image">Start creating<span class="cta-arrow">↗</span></button>
                 <button type="button" class="ghost-pill home-ghost" data-go="video">Make a video <span aria-hidden="true">→</span></button>
             </div>
         </div>
@@ -72,60 +85,122 @@ export function HomePage() {
     canvas.setAttribute('aria-hidden', 'true');
     hero.prepend(canvas);
     page.appendChild(hero);
+    // Everything below the hero sits on one layer that carries the hero's
+    // dot texture and soft glow, so the page reads as one background.
+    const rest = document.createElement('div');
+    rest.className = 'hp-rest';
+    page.appendChild(rest);
     createHalftoneOrb(canvas, hero);
 
-    // ── Gallery ───────────────────────────────────────────────────────────
-    const gallery = document.createElement('section');
-    gallery.className = 'home-gallery';
-    gallery.innerHTML = `
-        <div class="home-gallery-head">
-            <h2 class="mono-display">Create stunning images<br>with just a prompt</h2>
-            <p class="lede">Your ideas, rendered by the newest models — Seedance 2.5, HappyWan, Kling 4.5, Nano Banana 3, Ideogram 4.6 and more.</p>
-            <button type="button" class="ghost-pill home-ghost" data-go="image">Generate image <span aria-hidden="true">→</span></button>
+    // Every section below the hero opens with the same header row: a thin rule,
+    // an index number, a label and a note, all on the page's 12-column grid.
+    const head = (n, label, note = '') => `
+        <div class="hp-head"><span>[ ${n} ]</span><span class="hp-head-label">${label}</span><span class="hp-head-note">${note}</span></div>`;
+    const PRIMARY = (label, pg) => `<button type="button" class="cta-generate home-cta" data-go="${pg}">${label}<span class="cta-arrow">↗</span></button>`;
+    const GHOST = (label, pg) => `<button type="button" class="ghost-pill home-ghost" data-go="${pg}">${label} <span aria-hidden="true">→</span></button>`;
+
+    // ── 01 Three big words ───────────────────────────────────────────────
+    const intro = document.createElement('section');
+    intro.className = 'hp-sec hp-intro';
+    intro.innerHTML = `
+        ${head('01', 'How it works', 'Three steps')}
+        <div class="hp-words">
+            <div><h2>Imagine.</h2><p>Start with a few words<br>or a reference</p></div>
+            <div class="is-lime"><h2>Direct.</h2><p>Pick the model, the frame<br>and the look</p></div>
+            <div><h2>Create.</h2><p>Images, films and voices<br>in minutes</p></div>
         </div>
-        <div class="arc-stage"><div class="arc-ring"></div><div class="arc-glow"></div></div>
-        <div class="home-features">
-            <div><h3>Lightning-fast uploads</h3><p>Big photos are shrunk before upload, with a live percentage.</p></div>
-            <div><h3>References, labelled</h3><p>Tag @image1, @image2 and @video1 right in your prompt.</p></div>
-            <div><h3>No surprise costs</h3><p>The exact credit price shows before every generation.</p></div>
+        <div class="hp-intro-bottom">
+            <button type="button" class="hp-stat hp-surface" data-go="library">
+                <span class="hp-stat-top"><span>Your<br>Studio</span>${DOTS}</span>
+                <span class="hp-stat-nums">
+                    <span><b>${work.length}</b><small>Creations</small></span>
+                    <span class="is-lime"><b>${counts.image + counts.video + counts.lipsync}</b><small>Models ready</small></span>
+                </span>
+            </button>
+            <div class="hp-actions">${PRIMARY('Start creating', 'image')}</div>
         </div>
     `;
-    const ring = gallery.querySelector('.arc-ring');
-    const work = recentWork();
-    const N = 7;
-    for (let i = 0; i < N; i++) {
-        const card = work[i] ? mediaCard(work[i], i) : artCard(i);
-        card.style.setProperty('--i', String(i - (N - 1) / 2));
-        ring.appendChild(card);
-    }
-    page.appendChild(gallery);
+    rest.appendChild(intro);
 
-    // ── Studios as numbered rows ─────────────────────────────────────────
-    const rows = document.createElement('section');
-    rows.className = 'home-rows';
+    // ── 02 Statement ─────────────────────────────────────────────────────
+    const energy = document.createElement('section');
+    energy.className = 'hp-sec hp-energy';
+    energy.innerHTML = `
+        ${head('02', 'One place', 'Every tool you need')}
+        <div class="hp-energy-body">
+            ${DOTS}
+            <h2>Experience the true<br>power of <span class="is-lime">one prompt</span></h2>
+            <p>Fast, precise and surprisingly fun. Whether you need a single campaign still, a moving shot for social or a talking portrait, the newest models are ready for your next idea.</p>
+            <div class="hp-actions">${PRIMARY('Open Image Studio', 'image')}</div>
+        </div>
+    `;
+    if (PHOTOS.energy) fillBackground(energy, 'energy');
+    rest.appendChild(energy);
+
+    // ── 03 Studio cards ──────────────────────────────────────────────────
     const studios = [
-        ['image', 'Image', 'Text-to-image and photo edits with GPT Image 2.6, Seedream 5.5, Nano Banana 3, Ideogram 4.6, Kling Image 4.0.'],
-        ['video', 'Video', 'References, start & end frames, or edit your own clip — Seedance 2.5, HappyWan, Kling 4.5, Kling 4.0.'],
-        ['lipsync', 'Lip Sync', 'Make a portrait talk, or match a video to new audio.'],
-        ['cinema', 'Cinema Studio', 'Choose a camera, lens and focal length, then describe the shot.'],
-        ['library', 'Library', 'Everything you have made, in one place.'],
+        { page: 'image', name: 'Image Studio', blurb: 'Text to image and photo edits', nums: [[counts.image, 'models'], ['4K', 'max size']] },
+        { page: 'video', name: 'Video Studio', blurb: 'References, frames and your own clips', nums: [[counts.video, 'models'], ['@', 'tag references']] },
+        { page: 'cinema', name: 'Cinema Studio', blurb: 'Choose a camera, lens and focal length', nums: [[Object.keys(CAMERA_MAP).length, 'camera bodies'], ['4K', 'stills']] },
+        { page: 'lipsync', name: 'Lip Sync', blurb: 'Make a portrait talk', nums: [[counts.lipsync, 'models'], ['1', 'photo needed']] },
+        { page: 'moodboards', name: 'Moodboards', blurb: 'Keep the look consistent', nums: [['30', 'pictures each'], ['∞', 'boards']] },
     ];
-    rows.innerHTML = `
-        <div class="home-rows-head">
-            <span class="eyebrow">Studios</span>
-            <h2 class="display">Pick where to <span class="serif-i">start</span></h2>
+    const team = document.createElement('section');
+    team.className = 'hp-sec hp-team';
+    team.innerHTML = `
+        ${head('03', 'Studios', 'Create like a pro')}
+        <div class="hp-team-top">
+            <h2 class="hp-title">Pick where<br>to <span class="is-lime">start</span></h2>
+            <button type="button" class="ghost-pill home-ghost hp-swipe">Swipe to see all <span class="hp-round" aria-hidden="true">→</span></button>
         </div>
-        ${studios.map(([p, name, desc], i) => `
-            <button type="button" class="home-row" data-go="${p}">
-                <span class="home-row-num">${String(i + 1).padStart(2, '0')}</span>
-                <span class="home-row-name">${name}</span>
-                <span class="home-row-desc">${desc}</span>
-                <span class="home-row-arrow" aria-hidden="true">↗</span>
-            </button>`).join('')}
-        <footer class="home-foot"><span class="wordmark">vant<span class="serif-i">age</span></span><span class="mono-tag">powered by kie.ai</span></footer>
+        <div class="hp-cards">
+            ${studios.map((s, i) => `
+                <article class="hp-card hp-surface" data-go="${s.page}" data-key="${s.page}" tabindex="0" role="button" aria-label="Open ${s.name}">
+                    <div class="hp-card-top"><span class="hp-card-index">[ 0${i + 1} ]</span><span class="hp-card-link">Open <span aria-hidden="true">↗</span></span></div>
+                    <div class="hp-card-foot">
+                        <div class="hp-card-name">${DOTS}<h4>${s.name}</h4><p>${s.blurb}</p></div>
+                        <div class="hp-card-nums">${s.nums.map(([n, l]) => `<span><b>${esc(n)}</b><small>${esc(l)}</small></span>`).join('')}</div>
+                    </div>
+                </article>`).join('')}
+        </div>
     `;
-    page.appendChild(rows);
+    team.querySelectorAll('.hp-card').forEach((card) => {
+        const key = card.dataset.key, item = firstOf(key);
+        if (PHOTOS[key] || item) { card.classList.add('has-media'); fillBackground(card, key, item); }
+    });
+    const cards = team.querySelector('.hp-cards');
+    team.querySelector('.hp-swipe').onclick = () => {
+        const atEnd = cards.scrollLeft + cards.clientWidth >= cards.scrollWidth - 8;
+        cards.scrollTo({ left: atEnd ? 0 : cards.scrollLeft + cards.clientWidth * 0.8, behavior: 'smooth' });
+    };
+    rest.appendChild(team);
 
-    page.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(b.dataset.go); });
+    // ── 04 Latest work ───────────────────────────────────────────────────
+    const close = document.createElement('section');
+    close.className = 'hp-sec hp-court';
+    const thumbs = work.filter((w) => w.kind === 'image').slice(0, 3);
+    close.innerHTML = `
+        ${head('04', 'Latest work', 'Your library')}
+        <h2 class="hp-spread"><span>Make</span><span>Your</span><span class="is-lime">Next</span><span>Move</span></h2>
+        <div class="hp-court-bottom">
+            <div class="hp-actions">${PRIMARY('Open library', 'library')}${GHOST('Moodboards', 'moodboards')}</div>
+            <div class="hp-thumbs">
+                ${thumbs.map((t) => `<button type="button" class="hp-thumb" data-go="library"><img src="${esc(t.url)}" alt="" loading="lazy"></button>`).join('')}
+            </div>
+        </div>
+    `;
+    close.querySelectorAll('.hp-thumbs img').forEach((img) => { img.onerror = () => img.parentElement.remove(); });
+    if (PHOTOS.library) fillBackground(close, 'library');
+    rest.appendChild(close);
+
+    const foot = document.createElement('footer');
+    foot.className = 'home-foot hp-foot';
+    foot.innerHTML = `<span class="wordmark">vant<span class="serif-i">age</span></span><span class="mono-tag">powered by kie.ai</span>`;
+    rest.appendChild(foot);
+
+    page.querySelectorAll('[data-go]').forEach((b) => {
+        b.onclick = (e) => { e.stopPropagation(); go(b.dataset.go); };
+        if (b.tagName === 'ARTICLE') b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(b.dataset.go); } };
+    });
     return page;
 }

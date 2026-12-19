@@ -6,9 +6,9 @@
 // Every section sits on the same background as the hero, on one 12-column grid
 // with the same margins, spacing and type sizes.
 //
-// Photos (optional): drop files into src/assets/home/ named energy, image,
-// video, cinema, lipsync, moodboards or library (.jpg/.png/.webp) and they are
-// shown in that spot. Studio cards also show your latest work from that studio.
+// Photos and clips (optional): drop files into src/assets/home/ named energy,
+// image, video, cinema, lipsync, moodboards or library (.jpg/.png/.webp, or
+// .mp4/.webm for a silent looping clip) and they are shown in that spot. Studio cards also show your latest work from that studio.
 import { createHalftoneOrb } from '../lib/halftoneOrb.js';
 import { CAMERA_MAP } from '../lib/promptUtils.js';
 import { t2iModels, t2vModels, v2vModels, lipsyncModels } from '../lib/models.js';
@@ -16,7 +16,7 @@ import { t2iModels, t2vModels, v2vModels, lipsyncModels } from '../lib/models.js
 const go = (page) => window.dispatchEvent(new CustomEvent('navigate', { detail: { page } }));
 
 const PHOTOS = Object.fromEntries(Object.entries(
-    import.meta.glob('../assets/home/*.{jpg,jpeg,png,webp}', { eager: true, query: '?url', import: 'default' })
+    import.meta.glob('../assets/home/*.{jpg,jpeg,png,webp,mp4,webm}', { eager: true, query: '?url', import: 'default' })
 ).map(([path, url]) => [path.split('/').pop().replace(/\.\w+$/, '').toLowerCase(), url]));
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,6 +34,8 @@ function recentWork() {
     return items;
 }
 
+const CLIPS = {};
+
 // Fills a section's background: your photo, else recent work, else the pattern.
 function fillBackground(el, key, item) {
     const layer = document.createElement('div');
@@ -41,12 +43,23 @@ function fillBackground(el, key, item) {
     el.prepend(layer);
     const src = PHOTOS[key] || item?.url;
     if (!src) return;
-    const isVideo = !PHOTOS[key] && item?.kind === 'video';
+    const own = Boolean(PHOTOS[key]);
+    const isVideo = own ? /\.(mp4|webm)$/i.test(src.split('?')[0]) : item?.kind === 'video';
     const media = document.createElement(isVideo ? 'video' : 'img');
-    media.src = src;
-    if (isVideo) { media.muted = true; media.loop = true; media.autoplay = true; media.playsInline = true; }
-    else { media.alt = ''; media.loading = 'lazy'; }
     media.onerror = () => media.remove(); // Kie links expire; the pattern shows instead
+    if (isVideo) {
+        // silent, looping, starts on its own
+        media.muted = true; media.defaultMuted = true; media.loop = true; media.autoplay = true;
+        media.playsInline = true; media.preload = 'auto';
+        media.setAttribute('muted', ''); media.setAttribute('aria-hidden', 'true');
+        const start = (url) => { media.src = url; media.play?.().catch(() => {}); };
+        if (own) {
+            // Our own clip is loaded whole first, so it loops smoothly in the app.
+            // Loaded once per app run and reused each time Home opens.
+            CLIPS[src] ||= fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b));
+            CLIPS[src].then(start, () => { delete CLIPS[src]; start(src); });
+        } else start(src);
+    } else { media.src = src; media.alt = ''; media.loading = own ? 'eager' : 'lazy'; }
     layer.appendChild(media);
 }
 

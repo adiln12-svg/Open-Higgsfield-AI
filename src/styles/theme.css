@@ -689,3 +689,10 @@ body::before {
     .hp-words > div:last-child h2 { margin-right: 0; }
     .hp-words > div:nth-child(2) { transform: none; }
 }
+
+/* both card pictures are portrait: frame the faces above the card text */
+.hp-card[data-key="image"] .hp-bg img { object-position: center 50%; }
+.hp-card[data-key="video"] .hp-bg video { object-position: center 28%; }
+/* darker along the bottom of photo cards so the name and numbers stay readable */
+.hp-card .hp-bg::after { background: linear-gradient(to top, rgba(6, 6, 6, 0.85), rgba(6, 6, 6, 0.25) 60%, rgba(6, 6, 6, 0.35)); }
+.hp-card[data-key="lipsync"] .hp-bg video { object-position: center 36%; }

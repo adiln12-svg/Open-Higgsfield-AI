@@ -696,6 +696,7 @@ body::before {
 /* darker along the bottom of photo cards so the name and numbers stay readable */
 .hp-card .hp-bg::after { background: linear-gradient(to top, rgba(6, 6, 6, 0.85), rgba(6, 6, 6, 0.25) 60%, rgba(6, 6, 6, 0.35)); }
 .hp-card[data-key="lipsync"] .hp-bg video { object-position: center 36%; }
+.hp-card[data-key="moodboards"] .hp-bg::after { background: radial-gradient(55% 45% at 100% 0%, rgba(6, 6, 6, 0.55), transparent), radial-gradient(60% 50% at 0% 85%, rgba(6, 6, 6, 0.6), transparent), linear-gradient(to top, rgba(6, 6, 6, 0.92), rgba(6, 6, 6, 0.55) 55%, rgba(6, 6, 6, 0.45)); }
 
 /* 01 with a background photo: the "Start creating" button moves to the left,
    lined up with the text above; the photo is darkened so the words stand out,

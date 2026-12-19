@@ -20,13 +20,17 @@ function sample(map, u, v) {
 export function createHalftoneFigure(canvas, host) {
     const ctx = canvas.getContext('2d');
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let w = 0, h = 0, raf = 0, visible = false;
+    let w = 0, h = 0, sh = 0, raf = 0, visible = false;
     const light = { x: -0.45, y: -0.55, tx: -0.45, ty: -0.55 };
 
     function resize() {
         const r = host.getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = r.width; h = r.height;
+        w = r.width; sh = r.height;
+        // reach down past the section to the header line of the section below, and stop there
+        const line = host.nextElementSibling?.querySelector('.hp-head');
+        const extra = line ? Math.max(0, line.getBoundingClientRect().top - r.bottom) : 0;
+        h = sh + extra;
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
         canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -36,10 +40,10 @@ export function createHalftoneFigure(canvas, host) {
     let cache = null;
     function build() {
         const mobile = w < 768;
-        const fh = h * (mobile ? 1.0 : 1.32);            // much taller than the section
+        const fh = sh * (mobile ? 1.0 : 1.32);            // much taller than the section
         const fw = fh * (FIGURE_W / FIGURE_H);
         const cx = w * 0.86;                           // centre near the right edge
-        const top = h * (mobile ? 0.55 : 0.5);
+        const top = sh * (mobile ? 0.55 : 0.5);
         const left = cx - fw / 2;
         const step = mobile ? 5 : 6;
         const gu = 1 / FIGURE_W, gv = 1 / FIGURE_H, bump = 9;

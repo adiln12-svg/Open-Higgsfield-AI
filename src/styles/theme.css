@@ -727,6 +727,8 @@ body::before {
 .hp-energy-top p { margin-top: clamp(32px, 3vw, 48px); max-width: 68ch; font-size: clamp(16px, 1.25vw, 20px); line-height: 1.45; color: rgba(245, 243, 243, 0.6); padding-left: 0.08em; text-wrap: balance; }
 /* button in the bottom-left corner; the dotted figure behind everything,
    cropped by the section's right and bottom edges */
-.hp-energy { overflow: hidden; }
+.hp-energy { overflow-x: clip; }
 .hp-energy-bottom { display: flex; margin-top: auto; padding-top: clamp(48px, 5vw, 80px); }
-.hp-figure { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.hp-figure { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none;
+    -webkit-mask-image: linear-gradient(#000 calc(100% - clamp(120px, 12vw, 200px)), transparent);
+    mask-image: linear-gradient(#000 calc(100% - clamp(120px, 12vw, 200px)), transparent); }

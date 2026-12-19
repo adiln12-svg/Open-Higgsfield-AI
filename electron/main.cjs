@@ -170,8 +170,35 @@ app.on('second-instance', () => {
     if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); }
 });
 
+// macOS keeps its own saved copy of each app's icon and does not notice when
+// an update brings a new one. Show the current icon in the Dock right away,
+// and once per version ask the Mac to look at the app again so Finder and
+// Launchpad pick it up too.
+function refreshMacIcon() {
+    if (process.platform !== 'darwin') return;
+    try { app.dock.setIcon(path.join(__dirname, 'dock-icon.png')); } catch { /* keep the bundle's icon */ }
+    if (!app.isPackaged) return;
+    try {
+        const marker = path.join(app.getPath('userData'), 'icon-version');
+        const version = app.getVersion();
+        let seen = '';
+        try { seen = fs.readFileSync(marker, 'utf8').trim(); } catch { /* first run */ }
+        if (seen === version) return;
+        const bundle = path.resolve(process.execPath, '..', '..', '..');
+        if (!bundle.endsWith('.app')) return;
+        const now = new Date();
+        fs.utimesSync(bundle, now, now);
+        const lsregister = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
+        require('child_process').execFile(lsregister, ['-f', bundle], () => {});
+        fs.writeFileSync(marker, version);
+    } catch (e) {
+        reportError('Updates', `Could not refresh the app icon: ${e.message}`, null, 'warning');
+    }
+}
+
 app.whenReady().then(() => {
     registerAppProtocol();
+    refreshMacIcon();
     // Camera, microphone and location are never needed; refuse them.
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
     buildMenu();

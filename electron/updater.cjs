@@ -172,6 +172,9 @@ if mv "$BUNDLE" "$BUNDLE.old-version"; then
   fi
 fi
 xattr -dr com.apple.quarantine "$BUNDLE" 2>/dev/null
+# make the Mac notice a new icon
+touch "$BUNDLE"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$BUNDLE" 2>/dev/null
 rm -rf "$WORK"
 open "$BUNDLE"
 `;

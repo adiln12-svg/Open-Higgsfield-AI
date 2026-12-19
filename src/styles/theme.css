@@ -699,11 +699,18 @@ body::before {
 
 /* 01 with a background photo: the "Start creating" button moves to the left,
    lined up with the text above; the photo is darkened so the words stand out,
-   and fades out at the top and bottom into the page background */
+   and fades softly into the sections above and below */
 .hp-intro .hp-intro-bottom .hp-actions { grid-column: 1 / span 6; justify-content: flex-start; }
-.hp-intro.has-photo > .hp-bg { border-radius: 0; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+/* the photo bleeds softly past both section rules: a long, faint fade into
+   the hero above and the next section below */
+/* above (into the hero) the fade is long, eased and very dark so the hero
+   stays clean; below it fades out more openly */
+.hp-intro.has-photo > .hp-bg { --bleed: clamp(160px, 18vw, 280px); --bleed-top: clamp(180px, 20vw, 300px);
+    border-radius: 0; top: calc(var(--bleed-top) * -1); bottom: calc(var(--bleed) * -1);
+    -webkit-mask-image: linear-gradient(transparent, rgba(0,0,0,.015) calc(var(--bleed-top) * 0.2), rgba(0,0,0,.05) calc(var(--bleed-top) * 0.4), rgba(0,0,0,.11) calc(var(--bleed-top) * 0.6), rgba(0,0,0,.21) calc(var(--bleed-top) * 0.8), rgba(0,0,0,.36) var(--bleed-top), rgba(0,0,0,.56) calc(var(--bleed-top) * 1.15), rgba(0,0,0,.8) calc(var(--bleed-top) * 1.3), #000 calc(var(--bleed-top) * 1.5), #000 calc(100% - var(--bleed) * 1.6), rgba(0,0,0,.25) calc(100% - var(--bleed) * 0.55), transparent);
+    mask-image: linear-gradient(transparent, rgba(0,0,0,.015) calc(var(--bleed-top) * 0.2), rgba(0,0,0,.05) calc(var(--bleed-top) * 0.4), rgba(0,0,0,.11) calc(var(--bleed-top) * 0.6), rgba(0,0,0,.21) calc(var(--bleed-top) * 0.8), rgba(0,0,0,.36) var(--bleed-top), rgba(0,0,0,.56) calc(var(--bleed-top) * 1.15), rgba(0,0,0,.8) calc(var(--bleed-top) * 1.3), #000 calc(var(--bleed-top) * 1.5), #000 calc(100% - var(--bleed) * 1.6), rgba(0,0,0,.25) calc(100% - var(--bleed) * 0.55), transparent); }
 .hp-intro.has-photo > .hp-bg img { object-position: center 40%; }
-.hp-intro.has-photo > .hp-bg::after { background: radial-gradient(45% 45% at 50% 42%, rgba(6, 6, 6, 0.35), transparent), linear-gradient(rgba(6, 6, 6, 0.66), rgba(6, 6, 6, 0.6) 45%, rgba(6, 6, 6, 0.7)); }
+.hp-intro.has-photo > .hp-bg::after { background: radial-gradient(45% 45% at 50% 42%, rgba(6, 6, 6, 0.35), transparent), linear-gradient(rgba(6, 6, 6, 0.95), rgba(6, 6, 6, 0.9) calc(var(--bleed-top) * 0.6), rgba(6, 6, 6, 0.8) var(--bleed-top), rgba(6, 6, 6, 0.66) calc(var(--bleed-top) * 1.5), rgba(6, 6, 6, 0.6) 45%, rgba(6, 6, 6, 0.7)); }
 .hp-intro.has-photo .hp-words p { color: rgba(245, 243, 243, 0.82); }
 /* the lime dot square, bottom right: its right edge on the page margin (under
    the end of "Create.") and its bottom edge level with the button's bottom */

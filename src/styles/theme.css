@@ -618,50 +618,74 @@ body::before {
 .hp-rest { position: relative; isolation: isolate; }
 .hp-rest::before, .hp-rest::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .hp-rest::before {
-    background: radial-gradient(circle, rgba(146, 156, 219, 0.3) 1px, transparent 1.6px) 0 0 / 9px 9px;
+    background: radial-gradient(circle, rgba(146, 156, 219, 0.17) 1px, transparent 1.6px) 0 0 / 9px 9px;
     -webkit-mask-image:
         radial-gradient(55% 700px at 18% 0%, #000, transparent 75%),
         radial-gradient(50% 800px at 85% 32%, rgba(0,0,0,.85), transparent 75%),
         radial-gradient(55% 800px at 25% 58%, rgba(0,0,0,.8), transparent 75%),
         radial-gradient(60% 900px at 75% 88%, rgba(0,0,0,.85), transparent 75%),
-        linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.6));
+        linear-gradient(rgba(0,0,0,.4), rgba(0,0,0,.4));
     mask-image:
         radial-gradient(55% 700px at 18% 0%, #000, transparent 75%),
         radial-gradient(50% 800px at 85% 32%, rgba(0,0,0,.85), transparent 75%),
         radial-gradient(55% 800px at 25% 58%, rgba(0,0,0,.8), transparent 75%),
         radial-gradient(60% 900px at 75% 88%, rgba(0,0,0,.85), transparent 75%),
-        linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,.6));
+        linear-gradient(rgba(0,0,0,.4), rgba(0,0,0,.4));
     animation: hp-breathe 9s ease-in-out infinite;
 }
 .hp-rest::after {
     background:
-        radial-gradient(40% 520px at 20% 6%, rgba(146, 156, 219, 0.07), transparent 70%),
-        radial-gradient(45% 620px at 85% 36%, rgba(201, 238, 36, 0.045), transparent 70%),
-        radial-gradient(40% 620px at 15% 66%, rgba(146, 156, 219, 0.06), transparent 70%),
-        radial-gradient(50% 720px at 80% 96%, rgba(201, 238, 36, 0.05), transparent 70%);
+        radial-gradient(40% 520px at 20% 6%, rgba(146, 156, 219, 0.035), transparent 70%),
+        radial-gradient(45% 620px at 85% 36%, rgba(201, 238, 36, 0.022), transparent 70%),
+        radial-gradient(40% 620px at 15% 66%, rgba(146, 156, 219, 0.03), transparent 70%),
+        radial-gradient(50% 720px at 80% 96%, rgba(201, 238, 36, 0.025), transparent 70%);
 }
 @keyframes hp-breathe { 50% { opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) { .hp-rest::before { animation: none; } }
 /* soft hand-off from the hero so there is no visible seam */
 .hp .home-hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 160px; pointer-events: none; z-index: 0;
-    background: radial-gradient(circle, rgba(146, 156, 219, 0.3) 1px, transparent 1.6px) 0 0 / 9px 9px;
-    -webkit-mask-image: linear-gradient(transparent, rgba(0,0,0,.35)); mask-image: linear-gradient(transparent, rgba(0,0,0,.6)); }
+    background: radial-gradient(circle, rgba(146, 156, 219, 0.17) 1px, transparent 1.6px) 0 0 / 9px 9px;
+    -webkit-mask-image: linear-gradient(transparent, rgba(0,0,0,.4)); mask-image: linear-gradient(transparent, rgba(0,0,0,.4)); }
 
-/* ── Final spacing pass ─────────────────────────────────────────────────
-   01: a full-height section; the three words up top, the card / note /
-   button anchored to the section's bottom edge. */
-.hp-intro { min-height: calc(100vh - 72px); display: flex; flex-direction: column; padding-bottom: clamp(32px, 3.2vw, 48px); }
-.hp-intro .hp-intro-bottom { margin-top: auto; padding-top: clamp(64px, 7vw, 112px); }
-/* optical alignment: large type carries extra space before its first letter,
-   so pull it left until its edge lines up with the small text under it */
+/* ── Section layout ────────────────────────────────────────────────────
+   Every section below the hero is one screen tall: its header rule sits just
+   below the section above, and its main content is anchored to its bottom
+   edge. --hp-h is the scroll area's exact height, set from HomePage.js. */
+.hp { --sec-h: var(--hp-h, calc(100vh - 72px)); --sec-top: clamp(16px, 1.8vw, 28px); --sec-bottom: clamp(28px, 3vw, 44px); }
+.hp-sec { min-height: var(--sec-h); display: flex; flex-direction: column; padding: var(--sec-top) var(--gutter) var(--sec-bottom); }
+.hp-rest > .hp-foot { margin-top: 0 !important; }
+
+/* 01: three words spread edge to edge with equal space between them */
+.hp { --t-xl: clamp(56px, 8vw, 144px); }
+.hp-words { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--col-gap); }
+.hp-words > div { grid-column: auto; }
+/* large type carries extra space before its first letter and after its last,
+   so pull it outward until the ink meets the page margin */
 .hp-words h2, .hp-spread, .hp-title { margin-left: -0.04em; }
-.hp-words p { padding-left: 0.1em; }
-/* 03: more air between the heading row and the cards, and below the cards */
-.hp-cards { margin-top: clamp(56px, 5.5vw, 88px); }
-.hp-team { padding-bottom: 0; }
-.hp-team + .hp-court { padding-top: clamp(96px, 9vw, 136px); }
-/* 04: full-height section; the words centred, the buttons on the bottom edge */
-.hp-court { min-height: calc(100vh - 72px); display: flex; flex-direction: column; padding-bottom: clamp(32px, 3.2vw, 48px); }
-.hp-court .hp-spread { margin-top: auto; margin-bottom: auto; padding: clamp(48px, 5vw, 80px) 0; }
+.hp-words > div:last-child h2 { margin-right: 0.022em; }
+/* the middle word's letters sit slightly right of its box; nudge it so the
+   visible gaps either side of it match */
+.hp-words > div:nth-child(2) { transform: translateX(calc(var(--t-xl) * -0.024)); }
+.hp-words p { margin-top: 20px; padding-left: 0.08em; font-size: clamp(16px, 1.25vw, 20px); line-height: 1.45; }
+.hp-sec.hp-intro { min-height: calc(var(--sec-h) * 0.84); }
+.hp-intro .hp-intro-bottom { margin-top: auto; padding-top: clamp(48px, 5vw, 80px); }
+
+/* 02: statement centred in its screen */
+.hp-energy .hp-energy-body { margin: auto; padding: clamp(40px, 4vw, 64px) 0; }
+
+/* 03: heading up top, cards on the section's bottom edge */
+.hp-team .hp-team-top { margin-bottom: 24px; }
+.hp-title { width: max-content; }
+.hp-team .hp-cards { margin-top: auto; }
+
+/* 04: a shorter closing section; words centred, buttons on the bottom edge */
+.hp-sec.hp-court { min-height: 0; }
+.hp-court .hp-spread { margin-top: 0; margin-bottom: 0; padding: clamp(72px, 7.5vw, 120px) 0; }
 .hp-court .hp-court-bottom { margin-top: 0; }
-.hp-court + .hp-foot { margin-top: 0 !important; }
+
+@media (max-width: 860px) {
+    .hp-sec, .hp-sec.hp-intro { min-height: 0; }
+    .hp-words { flex-direction: column; }
+    .hp-words > div:last-child h2 { margin-right: 0; }
+    .hp-words > div:nth-child(2) { transform: none; }
+}

@@ -91,6 +91,15 @@ export function HomePage() {
     rest.className = 'hp-rest';
     page.appendChild(rest);
     createHalftoneOrb(canvas, hero);
+    // Sections below the hero are one screen tall: share the scroll area's
+    // exact height with the stylesheet.
+    let fitTitle = () => {};
+    const setHeight = () => {
+        if (!page.clientHeight) return;
+        page.style.setProperty('--hp-h', `${page.clientHeight}px`);
+        requestAnimationFrame(() => fitTitle());
+    };
+    new ResizeObserver(setHeight).observe(page);
 
     // Every section below the hero opens with the same header row: a thin rule,
     // an index number, a label and a note, all on the page's 12-column grid.
@@ -174,6 +183,34 @@ export function HomePage() {
         cards.scrollTo({ left: atEnd ? 0 : cards.scrollLeft + cards.clientWidth * 0.8, behavior: 'smooth' });
     };
     rest.appendChild(team);
+
+    // "Pick where to start" grows to fill the space above the cards: its top
+    // stays put, its last line ends a short gap above the cards, and the swipe
+    // button's bottom edge lines up with that last line's baseline.
+    const title = team.querySelector('.hp-title');
+    const swipe = team.querySelector('.hp-swipe');
+    const baseMark = document.createElement('span');
+    baseMark.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    title.appendChild(baseMark);
+    fitTitle = () => {
+        title.style.fontSize = '';
+        swipe.style.marginBottom = '';
+        if (!title.offsetHeight || window.innerWidth <= 860) return;
+        const gap = Math.min(64, Math.max(40, window.innerWidth * 0.04));
+        const maxWidth = team.querySelector('.hp-team-top').clientWidth - swipe.offsetWidth - 48;
+        for (let i = 0; i < 3; i++) {
+            const size = parseFloat(getComputedStyle(title).fontSize);
+            const top = title.getBoundingClientRect().top;
+            const toBase = baseMark.getBoundingClientRect().bottom - top;
+            const room = cards.getBoundingClientRect().top - gap - top;
+            let next = size * (room / toBase);
+            next = Math.min(next, size * (maxWidth / title.scrollWidth), 200);
+            title.style.fontSize = `${Math.max(36, Math.floor(next))}px`;
+        }
+        const tb = title.getBoundingClientRect().bottom;
+        swipe.style.marginBottom = `${Math.max(0, tb - baseMark.getBoundingClientRect().bottom)}px`;
+    };
+    document.fonts?.ready.then(() => fitTitle());
 
     // ── 04 Latest work ───────────────────────────────────────────────────
     const close = document.createElement('section');

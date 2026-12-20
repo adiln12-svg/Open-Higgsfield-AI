@@ -416,6 +416,8 @@ body::before {
 .lib-preview__prompt { max-width: 860px; max-height: 96px; overflow-y: auto; text-align: center; font-size: 13px; line-height: 1.5; color: rgba(245, 243, 243, 0.8); user-select: text; }
 .lib-preview__prompt.is-empty { color: rgba(245, 243, 243, 0.4); }
 .lib-preview__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+/* Download: the main button, but the same size as the others, text centred */
+.lib-preview__actions .cta-generate { min-height: 40px; height: 40px; padding: 0 19px !important; justify-content: center; font-size: 13px; line-height: 1; }
 .lib-danger:hover { border-color: rgba(201, 238, 36, 0.7); color: var(--accent); }
 
 /* ── Moodboards (MoodboardsPage.js, MoodboardControl.js) ──────────────── */

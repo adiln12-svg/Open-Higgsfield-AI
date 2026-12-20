@@ -824,7 +824,8 @@ export function VideoStudio() {
     const historyList = document.createElement('div');
     historyList.className = 'flex flex-col gap-2 w-full px-2';
     historySidebar.appendChild(historyList);
-    container.appendChild(historySidebar);
+    // The side history panel is not shown: past results live in Library and Logs.
+    // (It is still built, so the studio code that updates it keeps working.)
 
     // Main canvas
     const canvas = document.createElement('div');

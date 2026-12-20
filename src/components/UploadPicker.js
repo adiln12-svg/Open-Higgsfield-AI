@@ -361,7 +361,7 @@ export function createUploadPicker({ anchorContainer, onSelect, onClear, maxImag
 
                 results.forEach(entry => {
                     saveUpload(entry);
-                    if (selectedEntries.length < maxImages) {
+                    if (selectedEntries.length < maxImages && !selectedEntries.some(e => e.url === entry.uploadedUrl)) {
                         selectedEntries.push({ url: entry.uploadedUrl, thumbnail: entry.thumbnail });
                     }
                 });

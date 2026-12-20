@@ -1,16 +1,20 @@
 const STORAGE_KEY = 'kie_uploads';
 const MAX_UPLOADS = 20;
 
+// One entry per uploaded file: the same link twice would show as two
+// pictures that share one selection number.
 export function getUploadHistory() {
     try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const seen = new Set();
+        return (Array.isArray(list) ? list : []).filter((e) => e?.uploadedUrl && !seen.has(e.uploadedUrl) && seen.add(e.uploadedUrl));
     } catch {
         return [];
     }
 }
 
 export function saveUpload({ id, name, uploadedUrl, thumbnail, timestamp }) {
-    const history = getUploadHistory();
+    const history = getUploadHistory().filter((e) => e.uploadedUrl !== uploadedUrl);
     history.unshift({ id, name, uploadedUrl, thumbnail, timestamp });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, MAX_UPLOADS)));
 }

@@ -664,12 +664,19 @@ export class KieClient {
         const toSend = await shrinkImage(file);
         if (toSend !== file) console.log(`[Kie] Shrunk ${file.name}: ${(file.size / 1e6).toFixed(1)} MB -> ${(toSend.size / 1e6).toFixed(1)} MB`);
 
+        // A unique name for every upload: Kie.ai stores files by name, so two
+        // uploads called "image.jpg" would otherwise share (and overwrite) one link.
+        const dot = toSend.name.lastIndexOf('.');
+        const base = (dot > 0 ? toSend.name.slice(0, dot) : toSend.name).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 60) || 'upload';
+        const ext = dot > 0 ? toSend.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
+        const uniqueName = `${base}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const formData = new FormData();
-        formData.append('file', toSend);
+        formData.append('file', toSend, uniqueName);
         formData.append('uploadPath', 'open-higgsfield');
-        formData.append('fileName', toSend.name);
+        formData.append('fileName', uniqueName);
 
         // XMLHttpRequest (not fetch) so the page can show upload progress.
+        const started = performance.now();
         const { status, text } = await new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open('POST', url);
@@ -693,6 +700,15 @@ export class KieClient {
 
         const fileUrl = json.data?.fileUrl || json.data?.downloadUrl || json.data?.url || json.url;
         if (!fileUrl) throw new Error('No URL returned from file upload');
+        // A slow upload is noted in the Logs (size, time, speed) so it's clear
+        // whether the time went on this connection or Kie.ai's upload server.
+        const secs = (performance.now() - started) / 1000;
+        const mb = toSend.size / 1e6;
+        console.log(`[Kie] Uploaded ${mb.toFixed(2)} MB in ${secs.toFixed(1)}s`);
+        if (secs > 10) {
+            logError({ level: 'warning', source: 'Upload', message: `Uploading ${toSend.name} (${mb.toFixed(1)} MB) took ${Math.round(secs)} seconds (${(mb / secs).toFixed(2)} MB/s).`,
+                detail: { file: toSend.name, sizeMB: +mb.toFixed(2), originalMB: +(file.size / 1e6).toFixed(2), seconds: +secs.toFixed(1), host: 'kieai.redpandaai.co' } });
+        }
         return fileUrl;
     }
 

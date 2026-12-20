@@ -1,14 +1,14 @@
 // Home: the hero (halftone brain beside the giant wordmark), then sections laid
 // out like a sports-club poster site: three big words,
 // a full-width statement panel, swipeable studio cards with big lime numbers,
-// and a closing panel with spread-out lime words and your latest work.
+// and a closing panel with spread-out lime words.
 //
 // Every section sits on the same background as the hero, on one 12-column grid
 // with the same margins, spacing and type sizes.
 //
 // Photos and clips (optional): drop files into src/assets/home/ named intro, energy,
 // image, video, cinema, lipsync, moodboards or library (.jpg/.png/.webp, or
-// .mp4/.webm for a silent looping clip) and they are shown in that spot. Studio cards also show your latest work from that studio.
+// .mp4/.webm for a silent looping clip) and they are shown in that spot. Your own generations are never shown on Home.
 import { createHalftoneOrb } from '../lib/halftoneOrb.js';
 import { createHalftoneFigure } from '../lib/halftoneFigure.js';
 import { CAMERA_MAP } from '../lib/promptUtils.js';
@@ -23,29 +23,18 @@ const PHOTOS = Object.fromEntries(Object.entries(
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uniq = (list) => new Set(list.map((m) => m.name || m.label || m.id)).size;
 
-function recentWork() {
-    const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
-    const items = [
-        ...read('kie_history').map(e => ({ ...e, kind: 'image', studio: 'image' })),
-        ...read('video_history').map(e => ({ ...e, kind: 'video', studio: 'video' })),
-        ...read('cinema_history').map(e => ({ ...e, kind: 'image', studio: 'cinema' })),
-        ...read('lipsync_history').map(e => ({ ...e, kind: 'video', studio: 'lipsync' })),
-    ].filter(e => e && typeof e.url === 'string' && e.url.startsWith('https://'));
-    items.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
-    return items;
-}
-
 const CLIPS = {};
 
-// Fills a section's background: your photo, else recent work, else the pattern.
-function fillBackground(el, key, item) {
+// Fills a section's background: the photo or clip in src/assets/home/, else
+// the pattern. Generated images and videos are never shown on Home.
+function fillBackground(el, key) {
     const layer = document.createElement('div');
     layer.className = 'hp-bg';
     el.prepend(layer);
-    const src = PHOTOS[key] || item?.url;
+    const src = PHOTOS[key];
     if (!src) return;
-    const own = Boolean(PHOTOS[key]);
-    const isVideo = own ? /\.(mp4|webm)$/i.test(src.split('?')[0]) : item?.kind === 'video';
+    const own = true;
+    const isVideo = /\.(mp4|webm)$/i.test(src.split('?')[0]);
     const media = document.createElement(isVideo ? 'video' : 'img');
     media.onerror = () => media.remove(); // Kie links expire; the pattern shows instead
     if (isVideo) {
@@ -70,8 +59,6 @@ const LINK = (label, page, cls = '') => `<button type="button" class="hp-link ${
 export function HomePage() {
     const page = document.createElement('div');
     page.className = 'home hp flex-1 w-full h-full overflow-y-auto overflow-x-hidden';
-    const work = recentWork();
-    const firstOf = (studio) => work.find((w) => w.studio === studio);
     const counts = { image: uniq(t2iModels), video: uniq([...t2vModels, ...v2vModels]), lipsync: uniq(lipsyncModels) };
 
     // ── Hero ──────────────────────────────────────────────────────────────
@@ -192,8 +179,8 @@ export function HomePage() {
         </div>
     `;
     team.querySelectorAll('.hp-card').forEach((card) => {
-        const key = card.dataset.key, item = firstOf(key);
-        if (PHOTOS[key] || item) { card.classList.add('has-media'); fillBackground(card, key, item); }
+        const key = card.dataset.key;
+        if (PHOTOS[key]) { card.classList.add('has-media'); fillBackground(card, key); }
     });
     const cards = team.querySelector('.hp-cards');
     team.querySelector('.hp-swipe').onclick = () => {
@@ -233,18 +220,13 @@ export function HomePage() {
     // ── 04 Latest work ───────────────────────────────────────────────────
     const close = document.createElement('section');
     close.className = 'hp-sec hp-court';
-    const thumbs = work.filter((w) => w.kind === 'image').slice(0, 3);
     close.innerHTML = `
         ${head('04', 'Latest work', 'Your library')}
         <h2 class="hp-spread"><span>Make</span><span>Your</span><span class="is-lime">Next</span><span>Move</span></h2>
         <div class="hp-court-bottom">
             <div class="hp-actions">${PRIMARY('Open library', 'library')}${GHOST('Moodboards', 'moodboards')}</div>
-            <div class="hp-thumbs">
-                ${thumbs.map((t) => `<button type="button" class="hp-thumb" data-go="library"><img src="${esc(t.url)}" alt="" loading="lazy"></button>`).join('')}
-            </div>
         </div>
     `;
-    close.querySelectorAll('.hp-thumbs img').forEach((img) => { img.onerror = () => img.parentElement.remove(); });
     if (PHOTOS.library) fillBackground(close, 'library');
     rest.appendChild(close);
 

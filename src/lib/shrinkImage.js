@@ -1,8 +1,9 @@
 // Make photos smaller before uploading, so uploads finish much faster.
 // Phone photos are often 4000+ pixels and 5–12 MB; every model here works
-// fine with 2560 pixels on the longest side.
-const MAX_SIDE = 2560;
-const SMALL_ENOUGH = 1.5 * 1024 * 1024; // files under 1.5 MB that fit are sent as they are
+// fine with 2048 pixels on the longest side (every model here reads
+// references at 2K or less), which keeps a photo around 0.5–1 MB.
+const MAX_SIDE = 2048;
+const SMALL_ENOUGH = 1024 * 1024; // files under 1 MB that fit are sent as they are
 
 const loadImage = (file) => new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -39,7 +40,7 @@ export async function shrinkImage(file) {
         ctx.drawImage(img, 0, 0, w, h);
         const keepAlpha = file.type !== 'image/jpeg' && hasTransparency(ctx, w, h);
         const type = keepAlpha ? 'image/png' : 'image/jpeg';
-        const blob = await new Promise(r => canvas.toBlob(r, type, 0.92));
+        const blob = await new Promise(r => canvas.toBlob(r, type, 0.9));
         if (!blob || blob.size >= file.size) return file; // no gain: send the original
         const base = (file.name || 'image').replace(/\.[^.]+$/, '');
         return new File([blob], `${base}.${keepAlpha ? 'png' : 'jpg'}`, { type });

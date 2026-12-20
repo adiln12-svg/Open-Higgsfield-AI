@@ -4,7 +4,7 @@
 // is kept on the Mac, so items stay viewable after Kie.ai deletes its files.
 import { getLibraryItems, hideItem, localCopies, saveCopy, canKeepCopies } from '../lib/library.js';
 import { onLogsChange } from '../lib/logs.js';
-import { fetchMedia, proxiedMediaUrl } from '../lib/mediaProxy.js';
+import { fetchMedia, proxiedMediaUrl, whenOnScreen, SLOW_START_MS } from '../lib/mediaProxy.js';
 import { setPrefill } from '../lib/chooseModel.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -75,10 +75,11 @@ function fillMedia(box, item, { full = false } = {}) {
             el.src = proxiedMediaUrl(src);
         };
         el.addEventListener('error', retry);
-        if (/^https?:/.test(src)) setTimeout(() => {
+        // Timed from when it's on screen: pictures further down only load once scrolled to.
+        if (/^https?:/.test(src)) whenOnScreen(el, () => setTimeout(() => {
             const started = el instanceof HTMLImageElement ? el.complete && el.naturalWidth > 0 : el.readyState > 0;
             if (el.isConnected && !viaProxy && !started) retry();
-        }, 6000);
+        }, SLOW_START_MS));
         box.appendChild(el);
     };
     if (item.local) return show(item.local);

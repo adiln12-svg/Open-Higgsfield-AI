@@ -2,18 +2,22 @@
 // order (@image1, @image2 … and @video1). You type those labels in the prompt;
 // before sending, they are rewritten into the wording each model understands:
 //   Kling (video and image):  @image_1, @video_1   (Kling's own syntax)
+//   Muse:                     @Image1, @Video1     (Muse's own syntax)
 //   HappyWan, Seedance, others: Image1, Video1      (HappyWan's documented wording)
 
 const MENTION = /@(image|video)[\s_-]?(\d+)\b/gi;
 
 const isKling = (modelId = '') => String(modelId).toLowerCase().includes('kling');
+const isMuse = (modelId = '') => String(modelId).toLowerCase().startsWith('muse/');
 
 /** Rewrites @image1 / @video1 (also @image-1, @image_1) for the chosen model. */
 export function translateRefLabels(prompt, modelId) {
     if (!prompt) return prompt;
     const kling = isKling(modelId);
+    const muse = isMuse(modelId);
     return prompt.replace(MENTION, (_, kind, n) => {
         const k = kind.toLowerCase();
+        if (muse) return `@${k === 'image' ? 'Image' : 'Video'}${n}`; // Muse: @Image1, @Video1
         return kling ? `@${k}_${n}` : `${k === 'image' ? 'Image' : 'Video'}${n}`;
     });
 }

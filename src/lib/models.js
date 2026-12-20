@@ -718,6 +718,14 @@ const newVideoModels = [
     images: { param: 'first_frame_url', max: 1, required: false, single: true },
     aspects: VIDEO_ASPECTS, resolutions: ['720p'], resolutionDefault: '720p',
     durations: [5, 10, 15, 20], hasDuration: true },
+  // Muse Video 2.0: 720p with sound. A start image goes in reference_images and
+  // the prompt has to name it (@Image1), so src/lib/kie.js adds that wording.
+  { id: 'muse/video-2-0', label: 'Muse Video 2.0', kind: 'video', api: 'jobs', direct: true,
+    blurb: 'Muse Video 2.0, 4–30s at 720p, with sound. Text, a start image, or references.',
+    aspectField: 'ratio', museFrame: true,
+    images: { param: 'reference_images', max: 1, required: false },
+    aspects: [...VIDEO_ASPECTS, 'auto'], resolutions: ['720p'], resolutionDefault: '720p',
+    durations: [4, 5, 8, 10, 15, 20, 25, 30], durationDefault: 10, hasDuration: true },
 ];
 // After the GPT Image 2.6 entries (3 each) and Seedance 2.5 (2), so those stay the defaults.
 t2iModels.splice(3, 0, ...newImageModels);
@@ -783,6 +791,17 @@ export const v2vModels = [
     description: 'Faster, cheaper reference video (clip 2–30s)',
     resolutions: ['720p'], resolutionDefault: '720p',
     aspects: KLING_V2V_ASPECTS, durations: [5, 10, 15, 20] },
+  // Muse Video 2.0: your clip as a reference (@Video1), or continued with a new shot.
+  { id: 'v2v/muse-reference', name: 'Muse Video 2.0 · Video as Reference', kieModel: 'muse/video-2-0',
+    task: 'reference', muse: true, v2v: true, direct: true, aspectField: 'ratio',
+    description: 'New video using yours as a reference (clips up to 30s), with sound',
+    resolutions: ['720p'], resolutionDefault: '720p',
+    aspects: [...V2V_ASPECTS.filter(a => a !== 'adaptive'), 'auto'], durations: [4, 5, 8, 10, 15, 20, 25, 30], durationDefault: 10 },
+  { id: 'v2v/muse-extend', name: 'Muse Video 2.0 · Continue Video', kieModel: 'muse/video-2-0',
+    task: 'extend', muse: true, v2v: true, direct: true, aspectField: 'ratio', promptRequired: true,
+    description: 'A new shot that carries on from your video (describe what happens next)',
+    resolutions: ['720p'], resolutionDefault: '720p',
+    aspects: [...V2V_ASPECTS.filter(a => a !== 'adaptive'), 'auto'], durations: [4, 5, 8, 10, 15, 20, 25, 30], durationDefault: 10 },
 ];
 export const lipsyncModels = [
   {
@@ -990,6 +1009,7 @@ const KEEP_IMAGE = new Set([
 const KEEP_VIDEO = new Set([
   'bytedance/seedance-2-5', 'bytedance/seedance-2-5-flash', 'happywan/video', 'happywan/video-prime',
   'kling-4.0/keyframe-to-video', 'kling-4.0/flash-keyframe-to-video', 'kling-4.5-preview/text-to-video',
+  'muse/video-2-0',
 ]);
 const keepOnly = (list, keep) => { const k = list.filter(m => keep.has(m.id)); list.splice(0, list.length, ...k); };
 keepOnly(t2iModels, KEEP_IMAGE);
@@ -1009,6 +1029,8 @@ const REF_SETTINGS = {
   'kling-4.0/flash-keyframe-to-video': { refs: { max: 10, param: 'image_urls', kieModel: 'kling-4.0/flash-reference-to-video', kling: true }, lastFrame: false },
   // Kling 4.5 Preview: start frame plus optional end frame; no reference images on kie.ai yet.
   'kling-4.5-preview/text-to-video': { lastFrame: true },
+  // Muse: up to 20 reference images, named @Image1… in the prompt; no end frame.
+  'muse/video-2-0': { refs: { max: 20, param: 'reference_images', muse: true }, lastFrame: false },
 };
 for (const m of [...t2vModels, ...i2vModels]) {
   if (REF_SETTINGS[m.id]) Object.assign(m, REF_SETTINGS[m.id]);
@@ -1018,6 +1040,7 @@ export const refModels = t2vModels.filter(m => m.refs);
 // Reference images a video-to-video model can take alongside the video.
 for (const m of v2vModels) {
   if (m.task === 'kling') { m.imageMax = 10; m.imageParam = 'image_urls'; }
+  else if (m.muse) { m.imageMax = 20; m.imageParam = 'reference_images'; }
   else if (m.kieModel.startsWith('happywan')) { m.imageMax = 50; m.imageParam = 'reference_image_urls'; }
   else { m.imageMax = m.kieModel.endsWith('flash') ? 10 : 30; m.imageParam = 'reference_image_urls'; }
 }

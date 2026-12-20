@@ -357,7 +357,9 @@ export class KieClient {
         if (settings.direct) {
             const input = {};
             if (params.prompt) input.prompt = params.prompt;
-            if (params.aspect_ratio && !(settings.withImage && settings.imageDropsAspect)) input.aspect_ratio = params.aspect_ratio;
+            // Muse only uses a start image the prompt names (@Image1).
+            if (settings.museFrame && params.image_url) input.prompt = this._musePrompt(params.prompt || '', 1, false, true);
+            if (params.aspect_ratio && !(settings.withImage && settings.imageDropsAspect)) input[settings.aspectField || 'aspect_ratio'] = params.aspect_ratio;
             if (params.resolution) input.resolution = params.resolution;
             if (params.duration) input.duration = Number(params.duration);
             if (params.image_url && settings.images?.param) {
@@ -517,6 +519,19 @@ export class KieClient {
     }
 
     /**
+     * Muse only uses uploaded media the prompt names (@Image1, @Video1). Adds the
+     * names the prompt leaves out; with asFirstFrame the single image opens the video.
+     */
+    _musePrompt(prompt, imageCount, hasVideo, asFirstFrame = false) {
+        const text = String(prompt || '').trim();
+        if (asFirstFrame) return text.includes('@Image1') ? text : `Use @Image1 as the first frame. ${text}`.trim();
+        const tags = [];
+        if (hasVideo && !text.includes('@Video1')) tags.push('@Video1');
+        for (let i = 1; i <= imageCount; i++) if (!new RegExp(`@Image${i}(?!\\d)`).test(text)) tags.push(`@Image${i}`);
+        return tags.length ? `Using ${tags.join(', ')} as reference: ${text}` : text;
+    }
+
+    /**
      * Text plus any number of reference images (up to the model's limit).
      */
     async generateRefVideo(params) {
@@ -528,12 +543,15 @@ export class KieClient {
         if (m.refs.kling) {
             if (!prompt) throw new Error('Kling needs a description of the video you want.');
             input.prompt = this._klingPrompt(prompt, images.length, false);
+        } else if (m.refs.muse) {
+            if (!prompt) throw new Error('Muse needs a description of the video you want.');
+            input.prompt = this._musePrompt(prompt, images.length, false);
         } else {
             if (prompt) input.prompt = prompt;
             input[m.refs.taskField] = 'reference';
         }
         input[m.refs.param] = images;
-        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+        if (params.aspect_ratio) input[m.aspectField || 'aspect_ratio'] = params.aspect_ratio;
         if (params.resolution) input.resolution = params.resolution;
         if (params.duration) input.duration = Number(params.duration);
         const result = await this._submitTask(m.refs.kieModel || m.id, input, { kind: 'Video (references)', onRequestId: params.onRequestId, maxAttempts: 900 });
@@ -553,6 +571,10 @@ export class KieClient {
         if (m.task === 'kling') {
             if (!prompt) throw new Error('Kling needs a description of the video you want.');
             input.video_urls = [params.video_url];
+        } else if (m.muse) {
+            if (!prompt) throw new Error(m.task === 'extend' ? 'Describe what happens next in the new shot.' : 'Muse needs a description of the video you want.');
+            if (m.task === 'extend') input.previous_video = params.video_url;
+            else input.reference_videos = [params.video_url];
         } else {
             if (prompt) input.prompt = prompt;
             input.reference_video_urls = [params.video_url];
@@ -561,8 +583,13 @@ export class KieClient {
         const images = (params.image_urls || []).slice(0, m.imageMax || 0);
         if (images.length) input[m.imageParam] = images;
         if (m.task === 'kling') input.prompt = this._klingPrompt(prompt, images.length, true);
+        // Continuing: the clip is "the previous video", never @Video1.
+        if (m.muse) {
+            const text = m.task === 'extend' ? prompt.replace(/@Video1(?!\d)/g, 'the previous video') : prompt;
+            input.prompt = this._musePrompt(text, images.length, m.task !== 'extend');
+        }
         if (params.resolution) input.resolution = params.resolution;
-        if (params.aspect_ratio) input.aspect_ratio = params.aspect_ratio;
+        if (params.aspect_ratio) input[m.aspectField || 'aspect_ratio'] = params.aspect_ratio;
         if (params.duration && m.durations?.length) input.duration = Number(params.duration);
         if (m.fixedInput) Object.assign(input, m.fixedInput);
         const result = await this._submitTask(m.kieModel, input, { kind: 'Video to video', onRequestId: params.onRequestId, maxAttempts: 900 });

@@ -82,7 +82,7 @@ export function VideoStudio() {
     // ==========================================
     const hero = document.createElement('div');
     hero.className = 'flex flex-col items-center mb-10 md:mb-20 animate-fade-in-up transition-all duration-700';
-    hero.innerHTML = editorialHero({ eyebrow: 'Video Studio', title: 'Direct your next <span class="serif-i">scene</span>', sub: 'From text, reference images, start &amp; end frames or your own video — Seedance 2.5, HappyWan, Kling 4.5 and Kling 4.0.' });
+    hero.innerHTML = editorialHero({ eyebrow: 'Video Studio', title: 'Direct your next <span class="serif-i">scene</span>', sub: 'From text, reference images, start &amp; end frames or your own video — Seedance 2.5, HappyWan, Kling 4.5, Kling 4.0 and Muse 2.0.' });
     container.appendChild(hero);
 
     // ==========================================

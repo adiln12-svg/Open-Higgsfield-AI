@@ -22,6 +22,8 @@ const VIDEO = {
     klingFlash:    { '720p': { out: 17, outV: 11.3 } },
     // Kling 4.5 Preview (text or start frame; no reference video)
     kling45:       { '480p': { out: 8.8 }, '1080p': { out: 35.4 } },
+    // Muse Video 2.0: 6 credits per second of new video (720p only)
+    muse:          { '720p': { out: 6, outV: 6, inV: 0 } },
 };
 
 // Images: credits per image by size, plus a charge per uploaded image where kie.ai has one.
@@ -47,6 +49,7 @@ const familyOf = (id = '') => {
     if (id.startsWith('kling-4.5-preview/')) return 'kling45';
     if (id.startsWith('kling-4.0/flash')) return 'klingFlash';
     if (id.startsWith('kling-4.0/')) return 'kling';
+    if (id.startsWith('muse/')) return 'muse';
     return null;
 };
 
